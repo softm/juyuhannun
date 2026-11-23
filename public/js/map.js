@@ -437,7 +437,10 @@ export class MapController {
       try {
         this._internal(() => {
           if (this.provider === 'naver') {
-            globalThis.naver.maps.Event.trigger(this.map, 'resize');
+            // CSS heading-up rotates/scales the surface. The SDK resize event reads
+            // that transformed rectangle, so supply the untransformed layout size.
+            const width = this.canvas.clientWidth, height = this.canvas.clientHeight;
+            if (width > 0 && height > 0) this.map.setSize(new globalThis.naver.maps.Size(width, height));
             this.map.setCenter(this._naverPoint(center));
           } else {
             this.map.invalidateSize({ animate: false, pan: false });
@@ -1003,6 +1006,29 @@ export class MapController {
     return this._driveWatchId != null && ['active','paused'].includes(this._driveMotion?.phase);
   }
 
+  recenterDriving({ animate = false } = {}) {
+    if (this._destroyed || !this.ready || !this.map || !this.isDriving() || !validPoint(this._drivePoint)) return false;
+    // A detail sheet and its pending resize must not keep the camera at a station.
+    this._navigationRevision++;
+    const point = this._drivePoint, heading = this._driveHeading == null ? null : normalizeHeading(this._driveHeading);
+    const currentZoom = Number(this.map.getZoom());
+    const zoom = this._driveZoomMode === 'manual' ? (this._driveManualZoom ?? currentZoom) : drivingZoomForSpeed(this._driveSpeed);
+    this._internal(() => {
+      if (!animate) this.map.stop?.();
+      if (currentZoom !== zoom) this.map.setZoom(zoom, this.provider === 'naver' ? false : { animate: false });
+      const camera = heading != null ? this._drivingCenter(point, heading, this._driveSpeed) : point;
+      this._center = { ...camera };
+      this._queryCenter = { ...camera };
+      if (this.provider === 'naver') {
+        if (animate) this.map.panTo(this._naverPoint(camera));
+        else this.map.setCenter(this._naverPoint(camera));
+      } else this.map.setView([camera.lat, camera.lng], zoom, { animate: false });
+    });
+    this._scheduleMarkers();
+    this._scheduleViewportChange();
+    return true;
+  }
+
   setDrivingZoomMode(mode,zoom=null){
     this._driveZoomMode=mode==='manual'?'manual':'auto';
     if(this._driveZoomMode==='manual'&&Number.isFinite(Number(zoom))){this._driveManualZoom=this.setZoom(Number(zoom));}
@@ -1107,21 +1133,13 @@ export class MapController {
       if(active)this._renderDrivingGuides(point, heading, this._driveMotion.speed);
 
       if (this.map && this.ready) {
-        const currentZoom = Number(this.map.getZoom());
-        const targetZoom = this._driveZoomMode==='manual'?(this._driveManualZoom??currentZoom):drivingZoomForSpeed(this._driveMotion.speed);
-        const camera = active&&heading!=null?this._drivingCenter(point, heading, this._driveMotion.speed):point;
-        this._center = { ...camera };
-        this._queryCenter = { ...camera };
-        this._internal(() => {
-          if (this.provider === 'naver') {
-            if (active&&Number.isFinite(currentZoom) && currentZoom !== targetZoom) this.map.setZoom(targetZoom);
-            if(active)this.map.panTo(this._naverPoint(camera));
-          } else {
-            if(active)this.map.setView([camera.lat, camera.lng], targetZoom, { animate: false });
-          }
-        });
-        this._scheduleMarkers();
-        this._scheduleViewportChange();
+        if (active) this.recenterDriving({ animate: true });
+        else {
+          this._center = { ...point };
+          this._queryCenter = { ...point };
+          this._scheduleMarkers();
+          this._scheduleViewportChange();
+        }
       }
       onUpdate({
         point: { ...point },

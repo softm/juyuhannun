@@ -132,7 +132,34 @@ drivingHud=createDrivingHud({host:$('drive-hud')});
 $('map')?.addEventListener('pointerdown',()=>{if(document.body.classList.contains('mobile-map-browse')||document.body.classList.contains('mobile-map-expanded'))setMobileMapMenuExpanded(false,{restartTimer:false});},{capture:true,passive:true});
 const routeSimulation=createRouteSimulationController({host:$('route-simulation'),onPosition:(point,options)=>map.setRouteSimulationPoint(point,options),onClear:()=>map.clearRouteSimulationPoint()});
 const mapLoading=createMapLoadingController($('map-loading'));
-const mobileMapView=setupMobileMapView({workspace:document.querySelector('.workspace'),sidebar:$('station-sidebar'),mapSection:$('map-section'),results:$('results'),toggleButton:$('mobile-map-toggle'),listButton:$('mobile-list-toggle'),detailDialog:$('detail-dialog'),detailExpandButton:$('detail-expand-toggle'),detailHandle:$('detail-sheet-handle'),listSheetHandle:$('mobile-list-sheet-handle'),listSheetCollapseButton:$('mobile-list-sheet-collapse'),listSheetClose:$('mobile-list-sheet-close'),focusDock:$('mobile-focus-dock'),focusDockList:$('focus-dock-list'),onListBack:()=>{if(state.view==='saved'||hasRouteResults()){selectView('nearby');return true;}return false;},onResize:()=>map.resize(),onModeChange:next=>{if(!['focus-detail','expanded-tools','map-browse','list-sheet','list-sheet-expanded'].includes(next))return;if(['list-sheet','list-sheet-expanded'].includes(next)){listFocusedStationId=null;scheduleListScrollSelection();return;}listFocusedStationId=null;const station=state.all.find(s=>s.id===state.selected);if(station&&state.mapReady&&hasMapCoordinates(station))requestAnimationFrame(()=>map.focus(station,{preserveZoom:true}));},icon});
+const mobileMapView=setupMobileMapView({workspace:document.querySelector('.workspace'),sidebar:$('station-sidebar'),mapSection:$('map-section'),results:$('results'),toggleButton:$('mobile-map-toggle'),listButton:$('mobile-list-toggle'),detailDialog:$('detail-dialog'),detailExpandButton:$('detail-expand-toggle'),detailHandle:$('detail-sheet-handle'),listSheetHandle:$('mobile-list-sheet-handle'),listSheetCollapseButton:$('mobile-list-sheet-collapse'),listSheetClose:$('mobile-list-sheet-close'),focusDock:$('mobile-focus-dock'),focusDockList:$('focus-dock-list'),onListBack:()=>{if(state.view==='saved'||hasRouteResults()){selectView('nearby');return true;}return false;},onResize:()=>map.resize(),onModeChange:next=>{
+ if(state.driving.active&&['map-browse','map-collapsed'].includes(next)){restoreDrivingCameraAfterLayout();return;}
+ if(!['focus-detail','expanded-tools','map-browse','list-sheet','list-sheet-expanded'].includes(next))return;
+ if(['list-sheet','list-sheet-expanded'].includes(next)){listFocusedStationId=null;scheduleListScrollSelection();return;}
+ listFocusedStationId=null;
+ const station=state.all.find(s=>s.id===state.selected);
+ if(station&&state.mapReady&&hasMapCoordinates(station))requestAnimationFrame(()=>{
+  if(state.selected!==station.id||mobileMapView.getMode()!==next)return;
+  if(['focus-detail','expanded-tools'].includes(next)&&!$('detail-dialog').open)return;
+  if(state.driving.active&&next==='map-browse')return;
+  map.focus(station,{preserveZoom:true});
+ });
+},icon});
+// Restore after both the sheet layout and the map's queued resize have settled.
+function restoreDrivingCameraAfterLayout(){
+ if(!state.mapReady||!state.driving.active)return;
+ mobileMapView.afterLayout(()=>{
+  if(!state.driving.active||$('detail-dialog').open)return;
+  if(mobileMapView.isMobile()&&!['map-browse','map-collapsed'].includes(mobileMapView.getMode()))return;
+  map.recenterDriving();
+ });
+}
+$('detail-dialog').addEventListener('close',()=>{
+ // A previous close event may arrive after another station has already opened.
+ if($('detail-dialog').open)return;
+ if(mobileMapView.isMobile()&&mobileMapView.isDetailOpen())mobileMapView.closeDetail();
+ else restoreDrivingCameraAfterLayout();
+});
 const viewTabs=document.querySelector('.view-tabs');
 const mobileMapMenuToggle=$('mobile-map-menu-toggle');
 const mobileSearchToggle=$('mobile-search-toggle');
@@ -500,7 +527,7 @@ function selectView(view){
  if(next==='route')requestAnimationFrame(()=>{if(!routeMode.state.origin)useCurrentLocationForRoute({announce:false});if(!routeMode.state.destination)$('route-destination-query')?.focus({preventScroll:true});});
  if(leavingRoute&&nearbyMapSnapshot)requestAnimationFrame(()=>{$('results').scrollTop=nearbyMapSnapshot.scrollTop||0;});
 }
-async function selectStation(id){const detailRevision=++detailGeneration,dataRevision=state.generation;const station=state.all.find(s=>s.id===id);if(!station)return;state.selected=id;if(state.view==='route'){const routeRow=state.visible.find(row=>String(row.id)===String(id))||routeMode.routeForStation(id);if(routeRow?.viaPath?.length>1){map.showRoute(routeRow.viaPath,{kind:'via',fitBounds:false});useStationRouteSimulation(routeRow,station);}else{map.clearRoute('via');useBaseRouteSimulation();}}const mobileFocus=mobileMapView.enterDetail();render();renderDetail();const focusSelected=()=>{if(state.mapReady&&hasMapCoordinates(station)&&state.selected===id)map.focus(station,{preserveZoom:true});};if(mobileFocus)mobileMapView.afterLayout(focusSelected);else{focusSelected();showDialog('detail-dialog');}if(apiBase){const fuel=state.fuel;try{const result=await requestJSON(`${apiBase}/stations/${encodeURIComponent(id)}?fuel=${fuel}`,AbortSignal.timeout(15000));if(detailRevision!==detailGeneration||dataRevision!==state.generation||state.selected!==id||state.fuel!==fuel)return;if(result.station?.id===id&&result.status==='ready'){state.all=mergeStationData({status:'ready',stations:state.all},{status:'ready',provider:result.provider,source:result.source,stations:[result.station]}).stations;render();if($('detail-dialog').open)renderDetail();}}catch{if(detailRevision===detailGeneration&&dataRevision===state.generation&&state.selected===id&&$('detail-dialog').open)toast('상세 가격 갱신에 실패했습니다. 표시된 기준시각을 확인해 주세요.');}}}
+async function selectStation(id){const detailRevision=++detailGeneration,dataRevision=state.generation;const station=state.all.find(s=>s.id===id);if(!station)return;state.selected=id;if(state.view==='route'){const routeRow=state.visible.find(row=>String(row.id)===String(id))||routeMode.routeForStation(id);if(routeRow?.viaPath?.length>1){map.showRoute(routeRow.viaPath,{kind:'via',fitBounds:false});useStationRouteSimulation(routeRow,station);}else{map.clearRoute('via');useBaseRouteSimulation();}}const mobileFocus=mobileMapView.enterDetail();render();renderDetail();const focusSelected=()=>{if($('detail-dialog').open&&detailRevision===detailGeneration&&state.mapReady&&hasMapCoordinates(station)&&state.selected===id)map.focus(station,{preserveZoom:true});};if(mobileFocus)mobileMapView.afterLayout(focusSelected);else{showDialog('detail-dialog');focusSelected();}if(apiBase){const fuel=state.fuel;try{const result=await requestJSON(`${apiBase}/stations/${encodeURIComponent(id)}?fuel=${fuel}`,AbortSignal.timeout(15000));if(detailRevision!==detailGeneration||dataRevision!==state.generation||state.selected!==id||state.fuel!==fuel)return;if(result.station?.id===id&&result.status==='ready'){state.all=mergeStationData({status:'ready',stations:state.all},{status:'ready',provider:result.provider,source:result.source,stations:[result.station]}).stations;render();if($('detail-dialog').open)renderDetail();}}catch{if(detailRevision===detailGeneration&&dataRevision===state.generation&&state.selected===id&&$('detail-dialog').open)toast('상세 가격 갱신에 실패했습니다. 표시된 기준시각을 확인해 주세요.');}}}
 function clearStationSelection(){
  if(routePickTarget||!state.selected)return;
  ++detailGeneration;state.selected=null;listFocusedStationId=null;
