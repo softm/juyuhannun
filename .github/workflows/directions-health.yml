@@ -1,0 +1,36 @@
+name: Diagnose directions connectivity
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Check existing Naver credentials and route responses
+        env:
+          NAVER_KEY: ${{ secrets.NAVER_MAPS_API_KEY }}
+          NAVER_ID: ${{ secrets.NAVER_MAPS_API_KEY_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          import {NAVER_MAPS_API_KEY_ID} from './services/cloudflare-directions/directions-core.mjs';
+          const key=process.env.NAVER_KEY;
+          if(!key)throw new Error('Existing Naver credential is unavailable');
+          const ids=[['worker',NAVER_MAPS_API_KEY_ID],['configured',process.env.NAVER_ID]].filter(([,id])=>id);
+          console.log(JSON.stringify({configuredIdMatchesWorker:process.env.NAVER_ID===NAVER_MAPS_API_KEY_ID}));
+          const safe=value=>String(value??'').replaceAll(key,'[redacted]').slice(0,240);
+          for(const [label,id] of ids){
+            const url='https://maps.apigw.ntruss.com/map-direction-15/v1/driving?start=126.881066,37.42681&goal=126.8814884,37.4268068&option=traoptimal';
+            try{
+              const response=await fetch(url,{headers:{'x-ncp-apigw-api-key-id':id,'x-ncp-apigw-api-key':key},signal:AbortSignal.timeout(10000)});
+              const body=await response.json();
+              console.log(JSON.stringify({label,status:response.status,code:body.code??body.error?.errorCode,
+                message:safe(body.message??body.error?.message),details:safe(body.error?.details),
+                points:body.route?.traoptimal?.[0]?.path?.length??0}));
+            }catch(error){console.log(JSON.stringify({label,error:error.name}));}
+          }
+          JS
