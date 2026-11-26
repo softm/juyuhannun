@@ -184,6 +184,13 @@ export function createDirectionsHandler({
         }
         const status = upstream.status || 502;
         const code = providerCode(data);
+        // Directions returns its daily/monthly limit as HTTP 400 with top-level
+        // code 500, unlike API Gateway's nested errorCode 500 (endpoint failure).
+        if ((status === 400 && data.code === 500) || (status === 429 && code === 400)) {
+          lastFailure = {status: 429, error: "경로 조회 사용량 한도를 초과했습니다. 잠시 후 다시 확인해 주세요.",
+            code: "DIRECTIONS_QUOTA_EXCEEDED", retryable: false, retryAfterMs: 15 * 60_000};
+          break;
+        }
         const retryable = retryableFailure(status, code);
         lastFailure = {status, error: providerMessage(status, code), code: code ?? "NAVER_DIRECTIONS_ERROR", retryable, retryAfterMs: retryable ? 800 : undefined};
         if (!retryable || attempt === 1) break;
