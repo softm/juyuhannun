@@ -57,7 +57,7 @@ test("허용 Origin의 preflight와 보안 헤더를 반환한다", async () => 
   assert.equal(res.headers.get("access-control-allow-origin"), "https://softm.github.io");
   assert.equal(res.headers.get("x-content-type-options"), "nosniff");
   assert.equal(res.headers.get("cache-control"), "no-store");
-  assert.equal(res.headers.get("x-care-directions-version"), "20261026-2");
+  assert.equal(res.headers.get("x-care-directions-version"), "20261126-1");
 });
 
 test("허용되지 않은 Origin은 상류 호출 전에 거부한다", async () => {
@@ -191,7 +191,8 @@ test("반복된 상류 장애는 내부 상세를 숨기고 재시도 가능 상
 });
 /** SOFTM-DIRECTIONS-RETRY END */
 test("Directions 사용량 한도는 좌표 오류나 일시 장애로 재시도하지 않는다", async () => {
-  for (const [status, body] of [[400, {code: 500, message: "사용량이 한도를 초과했습니다."}], [429, {error: {errorCode: "400"}}]]) {
+  for (const [status, body] of [[400, {code: 500, message: "사용량이 한도를 초과했습니다."}],
+    [400, {code: "500"}], [400, {error: {errorCode: "500"}}], [429, {error: {errorCode: "400"}}]]) {
     let calls = 0;
     const handler = createDirectionsHandler({
       getApiSecret: () => "secret", createTimeoutSignal: () => undefined,
