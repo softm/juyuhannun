@@ -63,7 +63,7 @@ function setResponseHeaders(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("X-Care-Directions-Version", "20261026-2"); // SOFTM-DIRECTIONS-RETRY 날짜:20261026 : 운영 응답에서 일시 장애 복구 버전을 확인
+  res.setHeader("X-Care-Directions-Version", "20261126-1");
 }
 
 function validPoint(point) {
@@ -184,9 +184,9 @@ export function createDirectionsHandler({
         }
         const status = upstream.status || 502;
         const code = providerCode(data);
-        // Directions returns its daily/monthly limit as HTTP 400 with top-level
-        // code 500, unlike API Gateway's nested errorCode 500 (endpoint failure).
-        if ((status === 400 && data.code === 500) || (status === 429 && code === 400)) {
+        // Directions quota is HTTP 400/code 500 (number/string/envelope variants).
+        // Gateway endpoint failure uses HTTP 503/code 500 and remains retryable.
+        if ((status === 400 && code === 500) || (status === 429 && code === 400)) {
           lastFailure = {status: 429, error: "경로 조회 사용량 한도를 초과했습니다. 잠시 후 다시 확인해 주세요.",
             code: "DIRECTIONS_QUOTA_EXCEEDED", retryable: false, retryAfterMs: 15 * 60_000};
           break;
