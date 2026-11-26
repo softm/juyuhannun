@@ -63,7 +63,7 @@ function setResponseHeaders(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("X-Care-Directions-Version", "20261126-1");
+  res.setHeader("X-Care-Directions-Version", "20261126-2");
 }
 
 function validPoint(point) {
@@ -167,7 +167,10 @@ export function createDirectionsHandler({
     if (waypoints.length) params.set("waypoints", waypoints.map(coordinate).join("|"));
 
     /** SOFTM-DIRECTIONS-RETRY START 날짜:20261026 : 사용자 재입력으로 해결되지 않는 일시 장애만 함수 안에서 한 번 복구 */
-    const url = `https://maps.apigw.ntruss.com/map-direction-15/v1/driving?${params}`;
+    // Radar and ordinary routes fit Directions 5. Reserve Directions 15 for
+    // requests that actually need its larger waypoint allowance.
+    const service = waypoints.length <= 5 ? "map-direction" : "map-direction-15";
+    const url = `https://maps.apigw.ntruss.com/${service}/v1/driving?${params}`;
     const headers = {
       "x-ncp-apigw-api-key-id": NAVER_MAPS_API_KEY_ID,
       "x-ncp-apigw-api-key": apiSecret,
