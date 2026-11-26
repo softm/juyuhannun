@@ -29,6 +29,12 @@ const publicFiles = files.filter(file => file.startsWith(`${publicRoot}/`));
 const htmlFiles = publicFiles.filter(file => file.endsWith('.html'));
 for (const file of htmlFiles) {
   const html = await readFile(file, 'utf8');
+  if (file === resolve(publicRoot, 'index.html')) {
+    const startupStyle = html.indexOf('id="hannunStartupStyle"');
+    if (startupStyle < 0 || startupStyle > html.indexOf('<link')) errors.push('Startup critical style must precede external resources');
+    if (/<link[^>]+rel="stylesheet"/s.test(html)) errors.push('Startup page must not contain render-blocking stylesheets');
+    if (!html.includes("link[data-hannun-style]") || !html.includes('setTimeout(()=>f(true),8000)')) errors.push('Startup must wait for app styles with a safety exit');
+  }
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
   if (new Set(ids).size !== ids.length) errors.push(`Duplicate HTML ids: ${relative(root, file)}`);
   if (/<\/option\s+/.test(html)) errors.push(`Invalid option tag: ${relative(root, file)}`);
