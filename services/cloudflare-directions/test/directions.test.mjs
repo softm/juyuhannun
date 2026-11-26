@@ -190,4 +190,22 @@ test("반복된 상류 장애는 내부 상세를 숨기고 재시도 가능 상
   assert.equal(calls, 2);
 });
 /** SOFTM-DIRECTIONS-RETRY END */
+test("Directions 사용량 한도는 좌표 오류나 일시 장애로 재시도하지 않는다", async () => {
+  for (const [status, body] of [[400, {code: 500, message: "사용량이 한도를 초과했습니다."}], [429, {error: {errorCode: "400"}}]]) {
+    let calls = 0;
+    const handler = createDirectionsHandler({
+      getApiSecret: () => "secret", createTimeoutSignal: () => undefined,
+      wait: async () => assert.fail("quota must not retry"),
+      fetchImpl: async () => { calls++; return {ok: false, status, json: async () => body}; },
+    });
+    const res = new FakeResponse();
+    await handler(request(), res);
+    assert.equal(calls, 1);
+    assert.equal(res.statusCode, 429);
+    assert.equal(res.body.code, "DIRECTIONS_QUOTA_EXCEEDED");
+    assert.equal(res.body.retryable, false);
+    assert.equal(res.body.retryAfterMs, 900_000);
+    assert.match(res.body.error, /사용량 한도/);
+  }
+});
 /** SOFTM-FIREBASE-TEST END */
