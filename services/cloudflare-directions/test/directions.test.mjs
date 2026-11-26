@@ -57,7 +57,7 @@ test("허용 Origin의 preflight와 보안 헤더를 반환한다", async () => 
   assert.equal(res.headers.get("access-control-allow-origin"), "https://softm.github.io");
   assert.equal(res.headers.get("x-content-type-options"), "nosniff");
   assert.equal(res.headers.get("cache-control"), "no-store");
-  assert.equal(res.headers.get("x-care-directions-version"), "20261126-1");
+  assert.equal(res.headers.get("x-care-directions-version"), "20261126-2");
 });
 
 test("허용되지 않은 Origin은 상류 호출 전에 거부한다", async () => {
@@ -102,6 +102,31 @@ test("기존 summary/path/section 응답 계약을 유지한다", async () => {
   assert.deepEqual(res.body, upstreamRoute);
   assert.match(requestedUrl, /option=traoptimal/);
   assert.match(requestedUrl, /start=126\.8480500%2C37\.4814500/);
+});
+
+test("경유지 0~5곳은 Directions 5, 6~15곳은 Directions 15로 같은 계약을 사용한다", async () => {
+  const route = {summary: {distance: 400}, path: [[126.8, 37.4]], section: []};
+  for (const count of [0, 1, 5, 6, 15]) {
+    let requested;
+    const handler = createDirectionsHandler({
+      getApiSecret: () => "secret", createTimeoutSignal: () => undefined,
+      fetchImpl: async url => {
+        requested = new URL(url);
+        return {ok: true, status: 200, json: async () => ({code: 0, route: {trafast: [route]}})};
+      },
+    });
+    const req = request();
+    req.body.option = "trafast";
+    req.body.waypoints = Array.from({length: count}, (_, i) => ({lat: 37.4 + i / 1000, lng: 126.8}));
+    const res = new FakeResponse();
+    await handler(req, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body, route);
+    assert.equal(requested.pathname, count <= 5 ? "/map-direction/v1/driving" : "/map-direction-15/v1/driving");
+    assert.equal(requested.searchParams.get("option"), "trafast");
+    assert.equal(requested.searchParams.get("waypoints"), count
+      ? req.body.waypoints.map(point => `${point.lng.toFixed(7)},${point.lat.toFixed(7)}`).join("|") : null);
+  }
 });
 
 test("비밀키 누락과 과도한 연속 요청을 명확히 구분한다", async () => {
