@@ -1,5 +1,6 @@
 /** SOFTM-FIREBASE-DIRECTIONS START 날짜:20261026 : 공용 길찾기에서 비밀키 보호와 호출량 상한을 함께 유지 */
 export const ALLOWED_ORIGINS = new Set([
+  "https://dolbomhannun.kr",
   "https://homecare.designboard.net",
   "https://softm.github.io",
   "http://localhost:3000",
@@ -63,7 +64,7 @@ function setResponseHeaders(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("X-Care-Directions-Version", "20261126-2");
+  res.setHeader("X-Care-Directions-Version", "20261206-1");
 }
 
 function validPoint(point) {

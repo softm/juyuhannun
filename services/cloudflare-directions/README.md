@@ -1,6 +1,6 @@
-# 주유한눈 Cloudflare 경로 프록시
+# 한눈 서비스 공용 Cloudflare 경로 프록시
 
-Firebase 결제와 독립적으로 네이버 자동차 길찾기를 호출한다. 기존 `{summary,path,section}` 계약, Origin 제한, 좌표 검증, 최대 16KiB 요청, upstream 재시도와 오류 안내를 유지한다.
+Firebase 결제와 독립적으로 주유한눈·돌봄한눈에서 네이버 자동차 길찾기를 호출한다. 기존 `{summary,path,section}` 계약, Origin 제한, 좌표 검증, 최대 16KiB 요청, upstream 재시도와 오류 안내를 유지한다.
 
 - Worker: `juyuhannun-directions`, POST `/directions`
 - 비밀값: Worker에 이미 등록된 `NAVER_MAPS_API_SECRET` 유지. 일반 배포에서 키를 새로 만들거나 복사하지 않는다.
@@ -11,7 +11,7 @@ Firebase 결제와 독립적으로 네이버 자동차 길찾기를 호출한다
 - 배포 후 실제 URL에서 허용 Origin의 OPTIONS, POST 경로를 검증하고 `public/js/route-mode.js`의 DIRECTIONS_PROXY를 교체한다. 정상 응답 확인 전 프런트엔드 주소는 바꾸지 않는다.
 - 메모리 호출 제한은 isolate별 30회/분이며 전역 비용 상한은 아니다. 기존 Firebase 함수도 인스턴스별 제한이었다.
 
-기존 돌봄한눈 공용 Firebase 함수는 수정하지 않는다. 주유한눈만 전환 대상으로 한다.
+허용 운영 Origin은 `https://softm.github.io`, `https://dolbomhannun.kr`, `https://homecare.designboard.net`이다.
 
 ## 경로 API 선택과 한도
 
