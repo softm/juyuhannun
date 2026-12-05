@@ -57,7 +57,19 @@ test("허용 Origin의 preflight와 보안 헤더를 반환한다", async () => 
   assert.equal(res.headers.get("access-control-allow-origin"), "https://softm.github.io");
   assert.equal(res.headers.get("x-content-type-options"), "nosniff");
   assert.equal(res.headers.get("cache-control"), "no-store");
-  assert.equal(res.headers.get("x-care-directions-version"), "20261126-2");
+  assert.equal(res.headers.get("x-care-directions-version"), "20261206-1");
+});
+
+test("돌봄한눈 공식 도메인의 길찾기 요청을 허용한다", async () => {
+  const handler = createDirectionsHandler({
+    fetchImpl: async () => ({ok: true, status: 200, json: async () => ({code: 0, route: {traoptimal: [{summary: {}, path: [], section: []}]}})}),
+    getApiSecret: () => "secret",
+    createTimeoutSignal: () => undefined,
+  });
+  const res = new FakeResponse();
+  await handler(request({headers: {origin: "https://dolbomhannun.kr", "x-forwarded-for": "203.0.113.10"}}), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers.get("access-control-allow-origin"), "https://dolbomhannun.kr");
 });
 
 test("허용되지 않은 Origin은 상류 호출 전에 거부한다", async () => {
