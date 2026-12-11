@@ -9,7 +9,7 @@ export const APP_CONFIG = Object.freeze({
   dataUrl: './data/stations.json',
   nationwideDataUrl: './data/nationwide/latest.json',
   defaultCenter: { lat: 37.5665, lng: 126.978 },
-  defaultZoom: 13,
+  defaultZoom: 14,
   mobileDefaultZoom: 14,
   queryRadius: 5000,
   fallbackTileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
