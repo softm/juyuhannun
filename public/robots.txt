@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://juyuhannun.softm.net/sitemap.xml
