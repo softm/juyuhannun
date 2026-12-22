@@ -172,7 +172,7 @@ jobs:
           import {readFile,appendFile} from 'node:fs/promises';
           const d=JSON.parse(await readFile('dist/data/status.json','utf8'));
           const time=value=>value?new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'short',timeStyle:'short',hour12:false}).format(new Date(value)):'미확인';
-          let report='## 주유한눈 데이터 상태\n\n[수집 현황 페이지](https://softm.github.io/juyuhannun/data-status.html) · 모든 시각은 한국시간\n\n';
+          let report='## 주유한눈 데이터 상태\n\n[수집 현황 페이지](https://juyuhannun.softm.net/data-status.html) · 모든 시각은 한국시간\n\n';
           report+=`**전국 CSV 03:17 KST · 일반 API 09:17 · 16:17 · 19:17 KST · 전국 CSV 재시도 확인 매시 47분(실패 후 2시간 간격)**\n\n**마지막 성공 수집 ${time(d.nationwide.fetchedAt)} · 실제 가격 기준일 ${d.nationwide.priceDate??'미확인'}**\n\n`;
           report+='| 자료 | 상태 | 건수 | 마지막 성공 수집 | 이전 자료 보존 |\n|---|---|---:|---|---|\n';
           for(const row of d.collections)report+=`| ${row.name} | ${row.status} | ${row.count} | ${time(row.fetchedAt)} | ${row.retained?'예':'아니요'} |\n`;
@@ -211,18 +211,14 @@ jobs:
     if: github.event_name != 'pull_request'
     needs: deploy
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - name: Check deployed national price freshness separately from deployment
-        run: |
-          curl --fail --retry 3 'https://softm.github.io/juyuhannun/data/nationwide/manifest.json?run=${{ github.run_id }}' -o manifest.json
-          node --input-type=module <<'JS'
-          import {readFile} from 'node:fs/promises';
-          const manifest=JSON.parse(await readFile('manifest.json','utf8'));
-          const c=manifest.collection;
-          if(!c?.eligible||!c?.expectedDateAvailable||c?.lastDownloadStatus==='error'){
-            console.error('::error::사이트 배포와 별개로 전국 최신 가격 수집이 미완료입니다. 기준일='+manifest.priceDate);
-            process.exitCode=1;
-          }else if(manifest.lpg?.status!=='ready'){
-            console.warn('::warning::휘발유·경유 최신 자료는 게시됐지만 LPG 전국 자료 수집은 실패했습니다. 기존/지역 LPG 자료를 유지하고 다음 시간별 실행에서 재시도합니다.');
-          }
-          JS
+        run: node scripts/verify-collection-health.mjs
