@@ -1,3 +1,4 @@
+import {buildSeo} from './seo.mjs';
 import {cp,mkdir,rm,writeFile,readFile,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
@@ -58,3 +59,4 @@ worker=worker.replace("const CACHE_NAME='juyuhannun-shell-source';",`const CACHE
 await writeFile(workerPath,worker);
 await writeFile(`${root}dist/.nojekyll`,'');
 console.log(`Built static site in dist/; version ${revision} (publish its contents at the site root).`);
+await buildSeo(root+'dist',JSON.parse(await readFile(root+'dist/data/nationwide/latest.json','utf8')));
