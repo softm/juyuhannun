@@ -43,6 +43,12 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Verify core, data and route behaviour
         run: npm test
+      - name: Remove checkout fallbacks before deploy-only cache restore
+        if: github.event_name == 'push'
+        run: |
+          # Only runner-local copies; never delete or rewrite remote caches.
+          rm -f public/data/stations.json public/data/averages.json public/data/highway.json public/data/comparisons.json .cache/opinet-quota.json .cache/ex-quota.json
+          rm -rf public/data/nationwide
       - name: Restore last collected data
         id: restore_data
         if: github.event_name != 'pull_request'
@@ -58,6 +64,7 @@ jobs:
           restore-keys: |
             fuel-data-v3-
       - name: Restore shared daily call ledger
+        id: restore_quota
         if: github.event_name != 'pull_request'
         uses: actions/cache/restore@v6
         with:
@@ -68,8 +75,15 @@ jobs:
           restore-keys: |
             fuel-quota-v2-
             opinet-quota-v1-
+      # A code-only push must never collect or replace production cache snapshots.
+      - name: Guard restored production data and quota for deploy-only push
+        if: github.event_name == 'push'
+        env:
+          DATA_CACHE_KEY: ${{ steps.restore_data.outputs.cache-matched-key }}
+          QUOTA_CACHE_KEY: ${{ steps.restore_quota.outputs.cache-matched-key }}
+        run: node scripts/verify-deploy-only.mjs snapshot
       - name: Collect official prices or preserve explicit unavailable state
-        if: github.event_name != 'pull_request' && github.event.schedule != '47 * * * *' && github.event.schedule != '17 18 * * *'
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.event.schedule != '47 * * * *' && github.event.schedule != '17 18 * * *'
         id: collect
         continue-on-error: true
         env:
@@ -77,7 +91,7 @@ jobs:
           OPINET_DIAGNOSTICS: '1'
         run: node scripts/collect.mjs --output public/data/stations.json --ledger .cache/opinet-quota.json
       - name: Collect regional averages and highway fuel data
-        if: github.event_name != 'pull_request' && github.event.schedule != '47 * * * *' && github.event.schedule != '17 18 * * *'
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.event.schedule != '47 * * * *' && github.event.schedule != '17 18 * * *'
         continue-on-error: true
         env:
           OPINET_API_KEY: ${{ secrets.OPINET_API_KEY }}
@@ -85,19 +99,19 @@ jobs:
           EX_API_KEY: ${{ secrets.EX_API_KEY }}
         run: npm run collect:energy
       - name: Collect nationwide lowest-price comparison samples
-        if: github.event_name != 'pull_request' && github.event.schedule != '47 * * * *' && github.event.schedule != '17 18 * * *'
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.event.schedule != '47 * * * *' && github.event.schedule != '17 18 * * *'
         continue-on-error: true
         env:
           OPINET_API_KEY: ${{ secrets.OPINET_API_KEY }}
         run: npm run collect:comparisons
       - name: Enrich missing station coordinates within the shared daily quota
-        if: github.event_name != 'pull_request' && github.event.schedule != '47 * * * *' && github.event.schedule != '17 18 * * *'
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.event.schedule != '47 * * * *' && github.event.schedule != '17 18 * * *'
         continue-on-error: true
         env:
           OPINET_API_KEY: ${{ secrets.OPINET_API_KEY }}
         run: node scripts/enrich-coordinates.mjs --max-calls 20 --daily-budget 60 --reserve 60
       - name: Check nationwide source date and collect when due
-        if: github.event_name != 'pull_request'
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         id: nationwide
         continue-on-error: true
         env:
@@ -105,7 +119,7 @@ jobs:
           NATIONWIDE_FORCE_REFRESH: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
         run: npm run collect:nationwide
       - name: Geocode business addresses missing coordinates
-        if: github.event_name != 'pull_request' && github.event.schedule != '47 * * * *' && github.event.schedule != '17 18 * * *'
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.event.schedule != '47 * * * *' && github.event.schedule != '17 18 * * *'
         continue-on-error: true
         env:
           NAVER_MAPS_API_KEY_ID: ${{ secrets.NAVER_MAPS_API_KEY_ID }}
@@ -114,13 +128,13 @@ jobs:
           NAVER_GEOCODE_MAX_PER_RUN: '3000'
         run: node scripts/geocode-business-addresses.mjs
       - name: Republish nationwide map with address geocodes
-        if: github.event_name != 'pull_request'
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         continue-on-error: true
         env:
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
         run: npm run collect:nationwide
       - name: Preserve failed CSV and page diagnostics
-        if: always() && github.event_name != 'pull_request'
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@v4
         with:
           name: opinet-download-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
@@ -129,7 +143,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Save consumed quota even after collection failure
-        if: always() && github.event_name != 'pull_request'
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         uses: actions/cache/save@v6
         with:
           path: |
@@ -137,7 +151,7 @@ jobs:
             .cache/ex-quota.json
           key: fuel-quota-v2-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Preserve last collection result
-        if: always() && github.event_name != 'pull_request' && steps.restore_data.outcome == 'success'
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.restore_data.outcome == 'success'
         uses: actions/cache/save@v6
         with:
           path: |
@@ -156,6 +170,9 @@ jobs:
         env:
           PUBLIC_API_BASE: ${{ vars.PUBLIC_API_BASE }}
         run: npm run build
+      - name: Verify production data and quota unchanged before upload
+        if: github.event_name == 'push'
+        run: node scripts/verify-deploy-only.mjs verify
       - name: Configure GitHub Pages
         if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
