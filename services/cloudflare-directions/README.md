@@ -11,7 +11,7 @@ Firebase 결제와 독립적으로 주유한눈·돌봄한눈에서 네이버 �
 - 배포 후 실제 URL에서 허용 Origin의 OPTIONS, POST 경로를 검증하고 `public/js/route-mode.js`의 DIRECTIONS_PROXY를 교체한다. 정상 응답 확인 전 프런트엔드 주소는 바꾸지 않는다.
 - 메모리 호출 제한은 isolate별 30회/분이며 전역 비용 상한은 아니다. 기존 Firebase 함수도 인스턴스별 제한이었다.
 
-허용 운영 Origin은 `https://softm.github.io`, `https://dolbomhannun.kr`, `https://homecare.designboard.net`이다.
+허용 운영 Origin은 `https://softm.github.io`, `https://dolbomhannun.kr`, `https://huyanghannun.softm.net`, `https://homecare.designboard.net`이다.
 
 ## 경로 API 선택과 한도
 
