@@ -14,3 +14,11 @@ test('Worker limits actual body size and rejects malformed JSON before routing',
 test('Worker returns safe configuration error with CORS',async()=>{
  const r=await worker.fetch(new Request(url,{method:'POST',headers,body:'{}'}),{});assert.equal(r.status,503);assert.equal((await r.json()).code,'DIRECTIONS_NOT_CONFIGURED');
 });
+test('allow the exact HTTPS forest origin only',async()=>{
+ const origin='https://huyanghannun.softm.net';
+ for(const value of [origin,origin+'.example.org',origin+':8443',origin.replace('https:','http:')]){
+  const r=await worker.fetch(new Request(url,{method:'OPTIONS',headers:{Origin:value,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}}),{});
+  assert.equal(r.status,value===origin?204:403);
+  assert.equal(r.headers.get('Access-Control-Allow-Origin'),value===origin?origin:null);
+ }
+});
