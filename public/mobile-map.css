@@ -970,3 +970,12 @@ body.driving-mode .focus-rescan{display:none!important}
 .map-actions > button{flex-shrink:0;min-width:44px;min-height:44px;box-sizing:border-box}
 .map-actions{gap:6px}
 }
+
+/* hannun-map-web 0.4.51 · compact navigation · ae0521b916c0b05d338ac2fd3d222d359b23f4e1 */
+#more-dialog .more-menu{gap:5px;padding:10px;overscroll-behavior:contain}
+#more-dialog .more-menu>:is(button,a){min-height:48px;padding:6px 10px;box-shadow:none;grid-template-columns:34px minmax(0,1fr) auto;gap:8px}
+#more-dialog .more-menu small{font-size:11px}
+#more-dialog .more-menu-icon{width:32px;height:32px}
+#more-dialog .more-menu #more-info{margin-top:8px}
+#more-dialog #more-recent-clear b{color:#a53524}
+
