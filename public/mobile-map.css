@@ -960,3 +960,13 @@ body:not(.mobile-map-mode):not(.mobile-map-fullscreen) .results-header select{mi
 
 /* Driving follows GPS automatically; manual rescan must not overlap the scale. */
 body.driving-mode .focus-rescan{display:none!important}
+
+/* softm/hannun-map-web v0.4.49 · b19fe4d88fd69ad1fbbc5f90716c22fd65f4dc9d · src/ui.css (host selectors) */
+#locate .icon{color:var(--hn-locate-color,#1565c0)}
+#zoom-in .icon,#zoom-out .icon{color:var(--hn-zoom-color,#334e68)}
+#reset-map .icon{color:var(--hn-fit-color,#08755b)}
+#map-type-toggle:not([aria-pressed=true]) .icon{color:var(--hn-layers-color,#076e87)}
+@media(max-width:1000px){
+.map-actions > button{flex-shrink:0;min-width:44px;min-height:44px;box-sizing:border-box}
+.map-actions{gap:6px}
+}
