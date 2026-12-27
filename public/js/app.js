@@ -1,3 +1,4 @@
+import {createRegionFallback} from './region-fallback-0.4.56.js';
 import {createResultFit} from './explore-0.4.47.js';
 import {openLinkActions} from './link-actions-0.4.46.js';
 import {setupMyPage} from './my-page.js';
@@ -879,7 +880,7 @@ document.querySelectorAll('[data-install-app]').forEach(button=>button.addEventL
 $('install-dialog-action')?.addEventListener('click',requestWebAppInstall);
 window.addEventListener('appinstalled',()=>{deferredInstallPrompt=null;syncInstallUI();closeDialog('install-dialog');toast('주유한눈이 홈 화면에 설치되었습니다.');});
 syncInstallUI();
-$('locate').addEventListener('click',async()=>{const b=$('locate');b.disabled=true;try{if(!state.mapReady)throw new Error('지도가 준비되는 중입니다.');const position=await map.locate();lastLocatedPoint={lat:position.lat,lng:position.lng};state.center={lat:position.lat,lng:position.lng};toast('현재 위치 주변으로 이동했습니다.');}catch(error){if(state.mapReady)void import('./location-help-0.4.55.js').then(({showLocationHelp})=>showLocationHelp(error,{retry:()=>$('locate').click()})).catch(()=>{});toast(error.message||'현재 위치를 확인하지 못했습니다. 위치 권한을 확인해 주세요.');}finally{b.disabled=false;}});
+$('locate').addEventListener('click',async()=>{const b=$('locate'),token=regionView.begin();b.disabled=true;try{if(!state.mapReady)throw new Error('지도가 준비되는 중입니다.');const position=await map.locate();lastLocatedPoint={lat:position.lat,lng:position.lng};state.center={lat:position.lat,lng:position.lng};toast('현재 위치 주변으로 이동했습니다.');}catch(error){if(state.mapReady)recoverStationRegion(error,token);toast(error.message||'현재 위치를 확인하지 못했습니다. 위치 권한을 확인해 주세요.');}finally{b.disabled=false;}});
 for(const id of ['open-info','footer-info'])$(id).addEventListener('click',()=>showDialog('info-dialog'));
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.close==='detail-dialog'&&mobileMapView.isMobile())mobileMapView.closeDetail();else closeDialog(b.dataset.close);}));
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}));
@@ -891,6 +892,22 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 setInterval(()=>{if(!document.hidden){render();if($('detail-dialog').open)renderDetail();}},60000);
 setInterval(()=>{if(!document.hidden)loadData();},DATA_REFRESH_MS);
 
+let regionError;
+const regionView=createRegionFallback({
+ site:'juyuhannun',host:$('map'),
+ enabled:()=>state.mapReady&&!state.selected&&!map.isDriving()&&state.view!=='route',
+ read:()=>({...map.getCenter(),zoom:map.map?.getZoom()}),
+ retry:()=>$('locate').click(),
+ help:()=>import('./location-help-0.4.55.js').then(m=>m.showLocationHelp(regionError,{retry:()=>$('locate').click()})),
+ move:({lat,lng,zoom,label})=>{
+  resultFit.cancel();state.center={lat,lng};map.setCenter(state.center);map.setZoom(zoom);
+  updateViewport({center:state.center,bounds:map.getBounds()});setMapNotice(label)
+ }
+});
+function recoverStationRegion(error,token){
+ if(error?.name==='AbortError')return;
+ regionError=error;regionView.restore(token)
+}
 async function initializeMapViewport(startupDataPromise){
  state.mapReady=true;
  const sharedStationRequested=Boolean(sharedId&&/^[\w-]{1,50}$/.test(sharedId));
@@ -898,6 +915,7 @@ async function initializeMapViewport(startupDataPromise){
   map.setCenter(state.center);
  }else{
   mapLoading.stage('location');
+  const regionToken=regionView.begin();
   const locationReady=(async()=>{
    const position=await map.locate();
    lastLocatedPoint={lat:position.lat,lng:position.lng,accuracy:Number(position.accuracy)||null,timestamp:Date.now()};
@@ -905,7 +923,7 @@ async function initializeMapViewport(startupDataPromise){
    if(mobileMapView.isMobile())map.setZoom(APP_CONFIG.mobileDefaultZoom||14);
    mobileComparisonRefreshRequested=true;
    updateViewport({center:map.getCenter(),bounds:map.getBounds()});
-  })().catch(()=>{});
+  })().catch(error=>recoverStationRegion(error,regionToken));
   // GPS may still complete after startup; locate() ignores superseded navigation.
   await Promise.race([locationReady,new Promise(resolve=>setTimeout(resolve,900))]);
  }
