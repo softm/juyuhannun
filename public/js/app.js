@@ -1,3 +1,4 @@
+import {createResultFit} from './explore-0.4.47.js';
 import {openLinkActions} from './link-actions-0.4.46.js';
 import {setupMyPage} from './my-page.js';
 import {APP_CONFIG} from '../config.js';
@@ -126,7 +127,7 @@ async function requestWebAppInstall(){
  syncInstallUI();
 }
 function setMapNotice(message){$('map-notice').textContent=message;$('map-notice').hidden=!message;}
-function updateViewport({center,bounds}){state.center=state.driving.active&&state.driving.point?{...state.driving.point}:center;state.bounds=bounds;state.listLimit=60;render();}
+function updateViewport({center,bounds}){resultFit.cancel();state.center=state.driving.active&&state.driving.point?{...state.driving.point}:center;state.bounds=bounds;state.listLimit=60;render();}
 function handleMapState({provider,status,message}){const typeButton=$('map-type-toggle');typeButton.hidden=provider!=='naver';if(provider!=='naver'){typeButton.setAttribute('aria-pressed','false');typeButton.setAttribute('aria-label','지도 유형 전환 미지원');typeButton.title='지도 유형 전환 미지원';}else if(typeButton.getAttribute('aria-label')==='지도 유형 전환 미지원'){typeButton.setAttribute('aria-label','위성 지도 보기');typeButton.title='위성 지도 보기';}if(status==='error'||provider==='leaflet')setMapNotice(message||'대체 지도에서 확인하고 있습니다.');else if(status==='ready')setMapNotice('');}
 const map=new MapController($('map'),{onViewportChange:updateViewport,onSelect:id=>selectStation(id),onDeselect:()=>clearStationSelection(),onPick:point=>handleRouteMapPick(point),onState:handleMapState,markerPresentation:row=>state.view==='route'&&finite(row.progressMeters)?{value:row.currentPrice?.price,unit:'원',label:`${row.name} · 경로 ${(row.progressMeters/1000).toFixed(1)}km 지점`,stale:row.confidence?.eligible!==true,rank:Number(row.routeRank)>=1&&Number(row.routeRank)<=3?Number(row.routeRank):null,badgeLabel:'추천 {rank}',tone:'green'}:null});
 drivingHud=createDrivingHud({host:$('drive-hud')});
@@ -380,6 +381,14 @@ function renderRouteView(){
  $('lowest-price-label').textContent=state.routeResultScope==='recommended'?'추천 최저가':'경로상 최저가';$('lowest-price').textContent=money(lowest);$('summary-area').textContent=state.routeResultScope==='recommended'?`목적지 가는 길 · 추천 ${rows.length.toLocaleString('ko-KR')}곳`:'목적지 가는 길 · 전체 주유소';$('summary-caption').textContent=lowest?`${FUEL_TYPES.find(f=>f.code===state.fuel)?.name||'유종'} · 우회시간 확인 ${Number(response?.checkedCount||0)}곳 · 참고 가격 제외`:'경로에서 확인 가능한 최신 가격이 없습니다';
  renderRoutePanelState(rows);renderStatus();scheduleListScrollSelection();
 }
+const resultFit=createResultFit($('map'),({center,zoom})=>{
+ if(!state.mapReady||state.driving.active||state.view==='route')return;
+ map.setCenter(center);map.setZoom(zoom);
+},{minZoom:7,maxZoom:16});
+function fitStations(rows=state.visible){
+ resultFit.cancel();
+ if(state.mapReady&&!state.driving.active&&state.view!=='route')resultFit.request(rows.filter(hasMapCoordinates));
+}
 function render(){
  if(state.view==='route'){renderRouteView();return;}
  syncRouteResultsToggle();
@@ -511,7 +520,7 @@ function exitRouteMode(){
  selectView('nearby');
  toast('가는 길 찾기를 종료했습니다.');
 }
-function selectView(view){
+function selectView(view){resultFit.cancel();
  showMobileMapMenu();mobileMapView.exit({restoreFocus:false});const next=['nearby','route','saved'].includes(view)?view:'nearby';
  if(next==='route'&&state.view!=='route'){
   let center={...state.center},zoom=null;
@@ -528,7 +537,7 @@ function selectView(view){
  if(next==='route')requestAnimationFrame(()=>{if(!routeMode.state.origin)useCurrentLocationForRoute({announce:false});if(!routeMode.state.destination)$('route-destination-query')?.focus({preventScroll:true});});
  if(leavingRoute&&nearbyMapSnapshot)requestAnimationFrame(()=>{$('results').scrollTop=nearbyMapSnapshot.scrollTop||0;});
 }
-async function selectStation(id){const detailRevision=++detailGeneration,dataRevision=state.generation;const station=state.all.find(s=>s.id===id);if(!station)return;state.selected=id;if(state.view==='route'){const routeRow=state.visible.find(row=>String(row.id)===String(id))||routeMode.routeForStation(id);if(routeRow?.viaPath?.length>1){map.showRoute(routeRow.viaPath,{kind:'via',fitBounds:false});useStationRouteSimulation(routeRow,station);}else{map.clearRoute('via');useBaseRouteSimulation();}}const mobileFocus=mobileMapView.enterDetail();render();renderDetail();const focusSelected=()=>{if($('detail-dialog').open&&detailRevision===detailGeneration&&state.mapReady&&hasMapCoordinates(station)&&state.selected===id)map.focus(station,{preserveZoom:true});};if(mobileFocus)mobileMapView.afterLayout(focusSelected);else{showDialog('detail-dialog');focusSelected();}if(apiBase){const fuel=state.fuel;try{const result=await requestJSON(`${apiBase}/stations/${encodeURIComponent(id)}?fuel=${fuel}`,AbortSignal.timeout(15000));if(detailRevision!==detailGeneration||dataRevision!==state.generation||state.selected!==id||state.fuel!==fuel)return;if(result.station?.id===id&&result.status==='ready'){state.all=mergeStationData({status:'ready',stations:state.all},{status:'ready',provider:result.provider,source:result.source,stations:[result.station]}).stations;render();if($('detail-dialog').open)renderDetail();}}catch{if(detailRevision===detailGeneration&&dataRevision===state.generation&&state.selected===id&&$('detail-dialog').open)toast('상세 가격 갱신에 실패했습니다. 표시된 기준시각을 확인해 주세요.');}}}
+async function selectStation(id){resultFit.cancel();const detailRevision=++detailGeneration,dataRevision=state.generation;const station=state.all.find(s=>s.id===id);if(!station)return;state.selected=id;if(state.view==='route'){const routeRow=state.visible.find(row=>String(row.id)===String(id))||routeMode.routeForStation(id);if(routeRow?.viaPath?.length>1){map.showRoute(routeRow.viaPath,{kind:'via',fitBounds:false});useStationRouteSimulation(routeRow,station);}else{map.clearRoute('via');useBaseRouteSimulation();}}const mobileFocus=mobileMapView.enterDetail();render();renderDetail();const focusSelected=()=>{if($('detail-dialog').open&&detailRevision===detailGeneration&&state.mapReady&&hasMapCoordinates(station)&&state.selected===id)map.focus(station,{preserveZoom:true});};if(mobileFocus)mobileMapView.afterLayout(focusSelected);else{showDialog('detail-dialog');focusSelected();}if(apiBase){const fuel=state.fuel;try{const result=await requestJSON(`${apiBase}/stations/${encodeURIComponent(id)}?fuel=${fuel}`,AbortSignal.timeout(15000));if(detailRevision!==detailGeneration||dataRevision!==state.generation||state.selected!==id||state.fuel!==fuel)return;if(result.station?.id===id&&result.status==='ready'){state.all=mergeStationData({status:'ready',stations:state.all},{status:'ready',provider:result.provider,source:result.source,stations:[result.station]}).stations;render();if($('detail-dialog').open)renderDetail();}}catch{if(detailRevision===detailGeneration&&dataRevision===state.generation&&state.selected===id&&$('detail-dialog').open)toast('상세 가격 갱신에 실패했습니다. 표시된 기준시각을 확인해 주세요.');}}}
 function clearStationSelection(){
  if(routePickTarget||!state.selected)return;
  ++detailGeneration;state.selected=null;listFocusedStationId=null;
@@ -617,6 +626,7 @@ async function shareStation(id){const st=state.all.find(s=>s.id===id);if(!st)ret
 async function search(query,target='search-candidates',onPick){const ticket=++state.searchGeneration,box=$(target),text=query.trim();box.setAttribute('role','listbox');if(!box.hasAttribute('aria-label'))box.setAttribute('aria-label','장소 및 주소 검색 결과');if(!text){box.hidden=false;box.innerHTML='<p>장소명, 도로명 또는 지번을 입력해 주세요.</p>';return;}box.hidden=false;box.innerHTML='<p>장소와 주소를 찾고 있습니다…</p>';try{if(!state.mapReady)throw new Error('지도가 준비되면 목적지를 찾을 수 있습니다.');const results=await map.searchLocation(text);if(ticket!==state.searchGeneration)return;if(!results.length){box.innerHTML='<p>검색 결과가 없습니다. 장소명이나 주소를 다시 확인해 주세요.</p>';return;}box.innerHTML='';results.slice(0,6).forEach(item=>{const presentation=addressSearchPresentation(item),secondary=presentation.secondary?(presentation.kind==='장소'?presentation.secondary:`지번 ${presentation.secondary}`):'',b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.setAttribute('aria-selected','false');b.setAttribute('aria-label',[presentation.kind,presentation.primary,secondary].filter(Boolean).join(' · '));b.innerHTML=`<strong><span class="search-address-kind">${esc(presentation.kind)}</span><span>${esc(presentation.primary)}</span></strong>${secondary?`<small>${esc(secondary)}</small>`:''}`;b.addEventListener('click',()=>{box.hidden=true;onPick(item);});box.appendChild(b);});}catch(error){if(ticket===state.searchGeneration&&error?.name!=='AbortError')box.innerHTML=`<p>${esc(error.message||'장소 또는 주소 검색을 이용할 수 없습니다.')}</p>`;}}
 function stationSearchRows(query){return searchStations(state.all,{query,fuel:state.fuel,center:state.center,brand:state.brand,self:state.self,freshOnly:state.freshOnly,limit:12});}
 function showStationSearchResults(rows,query){
+ fitStations(rows);
  const box=$('search-candidates');box.hidden=false;box.setAttribute('role','listbox');box.setAttribute('aria-label',`“${query}” 주유소 검색 결과 ${rows.length}곳`);box.innerHTML='';
  rows.forEach(station=>{const address=station.roadAddress||station.address||[station.routeName,station.direction].filter(Boolean).join(' · '),button=document.createElement('button');button.type='button';button.setAttribute('role','option');button.setAttribute('aria-selected','false');button.setAttribute('aria-label',`${station.name} · ${address} · ${money(station.currentPrice?.price)}원`);button.innerHTML=`<strong><span class="search-address-kind station">주유소</span><span>${esc(station.name)}</span><b class="search-station-price">${money(station.currentPrice?.price)}원</b></strong><small>${esc(address)}${station.routeName?` · ${esc(station.routeName)}${station.direction?` ${esc(station.direction)} 방향`:''}`:''}</small>`;button.addEventListener('click',()=>{box.hidden=true;state.center={lat:station.lat,lng:station.lng};state.selected=station.id;state.query=query;$('query').value=query;setMobileSearchOpen(false,{focus:false});if(state.mapReady){map.setCenter(state.center);requestAnimationFrame(()=>map.focus(station,{preserveZoom:true}));}render();});box.appendChild(button);});
 }
@@ -663,7 +673,7 @@ async function planRoute(){
 function openRouteNavigation(id){const urls=routeMode.navigationForStation(id);if(!urls){toast('출발지·주유소·목적지 좌표를 확인해 주세요.');return;}if(/JuyuhannunAndroid\//.test(navigator.userAgent)){location.href=urls.app;return;}const opened=window.open(urls.web,'_blank','noopener,noreferrer');if(!opened)location.href=urls.web;}
 
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.view==='route'){openRoutePlanner();return;}selectView(b.dataset.view);}));
-document.querySelectorAll('[data-fuel]').forEach(b=>{const selected=b.dataset.fuel===state.fuel;b.classList.toggle('active',selected);b.setAttribute('aria-selected',String(selected));b.setAttribute('aria-pressed',String(selected));b.addEventListener('click',()=>{const changed=state.fuel!==b.dataset.fuel;state.fuel=b.dataset.fuel;saveStorage('juyu:fuel:v1',state.fuel);document.querySelectorAll('[data-fuel]').forEach(x=>{const active=x.dataset.fuel===state.fuel;x.classList.toggle('active',active);x.setAttribute('aria-selected',String(active));x.setAttribute('aria-pressed',String(active));});$('fuel-tabs').classList.remove('mobile-open');$('mobile-fuel-toggle').setAttribute('aria-expanded','false');syncMobileFuelToggle();if(changed){if(state.view==='route'){routeMode.invalidate();routeSimulation.set(null);if(state.mapReady)map.clearRoute();}render();if($('detail-dialog').open)renderDetail();}});});
+document.querySelectorAll('[data-fuel]').forEach(b=>{const selected=b.dataset.fuel===state.fuel;b.classList.toggle('active',selected);b.setAttribute('aria-selected',String(selected));b.setAttribute('aria-pressed',String(selected));b.addEventListener('click',()=>{const changed=state.fuel!==b.dataset.fuel;state.fuel=b.dataset.fuel;saveStorage('juyu:fuel:v1',state.fuel);document.querySelectorAll('[data-fuel]').forEach(x=>{const active=x.dataset.fuel===state.fuel;x.classList.toggle('active',active);x.setAttribute('aria-selected',String(active));x.setAttribute('aria-pressed',String(active));});$('fuel-tabs').classList.remove('mobile-open');$('mobile-fuel-toggle').setAttribute('aria-expanded','false');syncMobileFuelToggle();if(changed){if(state.view==='route'){routeMode.invalidate();routeSimulation.set(null);if(state.mapReady)map.clearRoute();}render();fitStations();if($('detail-dialog').open)renderDetail();}});});
 syncMobileFuelToggle();
 $('query').addEventListener('input',()=>{state.listLimit=60;++state.searchGeneration;$('search-candidates').hidden=true;state.query=$('query').value;syncMobileSearchIndicator();render();});
 $('search-form').addEventListener('submit',e=>{e.preventDefault();const query=$('query').value.trim();state.query=query;syncMobileSearchIndicator();render();if(!query)return;const stations=stationSearchRows(query);if(stations.length){showStationSearchResults(stations,query);return;}search(query,'search-candidates',item=>{if(!finite(item?.lat)||!finite(item?.lng))return;state.center={lat:item.lat,lng:item.lng};state.query=query;$('query').value=query;syncMobileSearchIndicator();setMobileSearchOpen(false,{focus:false});if(state.mapReady)map.setCenter(state.center);render();});});
@@ -687,13 +697,13 @@ for(const [code,name] of [['','전체 선택'],...Object.entries(BRANDS)]){
  const v=brandVisual(code,name);if(code){const badge=document.createElement('span');badge.className='brand-badge';if(v.image){badge.classList.add('has-logo');badge.dataset.brand=code;const img=document.createElement('img');img.src=v.image;img.alt='';badge.append(img);}else{badge.textContent=v.short;badge.style.background=v.color;badge.style.color=v.ink;}b.append(badge);}
  b.append(document.createTextNode(name));b.onclick=()=>{const chosen=new Set(state.brand||[]);if(!code)chosen.clear();else if(!chosen.delete(code))chosen.add(code);
  state.brand=chosen.size===Object.keys(BRANDS).length?[]:[...chosen];syncBrands();mobileComparisonRefreshRequested=true;
- if(state.view==='route'&&routeMode.state.response){routeMode.invalidate();routeSimulation.set(null);if(state.mapReady)map.clearRoute();toast('브랜드 조건이 바뀌었습니다. 다시 탐색해 주세요.');}render();};brandPanel.querySelector('div').append(b);
+ if(state.view==='route'&&routeMode.state.response){routeMode.invalidate();routeSimulation.set(null);if(state.mapReady)map.clearRoute();toast('브랜드 조건이 바뀌었습니다. 다시 탐색해 주세요.');}render();fitStations();};brandPanel.querySelector('div').append(b);
 }
 brandTriggers.forEach(b=>b.onclick=()=>{if(brandAnchor===b){closeBrandPicker();return;}closeBrandPicker();brandAnchor=b;b.setAttribute('aria-expanded','true');brandPanel.hidden=false;placeBrands();});
 document.addEventListener('click',e=>{if(!e.target.closest('[data-brand-picker],#map-brand-options'))closeBrandPicker();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&brandAnchor){const b=brandAnchor;closeBrandPicker();b.focus();}});
 window.addEventListener('resize',closeBrandPicker);syncBrands();
-$('self-only').addEventListener('change',()=>{state.self=$('self-only').checked;if(state.view==='route'&&routeMode.state.response){routeMode.invalidate();routeSimulation.set(null);if(state.mapReady)map.clearRoute();toast('셀프 조건이 바뀌었습니다. 다시 탐색해 주세요.');}render();});
+$('self-only').addEventListener('change',()=>{state.self=$('self-only').checked;if(state.view==='route'&&routeMode.state.response){routeMode.invalidate();routeSimulation.set(null);if(state.mapReady)map.clearRoute();toast('셀프 조건이 바뀌었습니다. 다시 탐색해 주세요.');}render();fitStations();});
 function syncPriceLevelButtons(){
  const selected=state.priceLevels;
  const labels={low:'저렴',mid:'보통',high:'비쌈'};
@@ -721,7 +731,7 @@ document.querySelectorAll('[data-price-level]').forEach(button=>button.addEventL
  state.priceLevels=selected.includes(level)?selected.filter(value=>value!==level):['low','mid','high'].filter(value=>value===level||selected.includes(value));
  mobileComparisonRefreshRequested=true;
  syncPriceLevelButtons();
- render();
+ render();fitStations();
 }));
 syncPriceLevelButtons();
 const pricePanel=$('quick-price-options');
@@ -737,7 +747,7 @@ document.querySelectorAll('[data-price-picker]').forEach(button=>button.addEvent
 document.addEventListener('click',e=>{if(!e.target.closest('[data-price-picker],#quick-price-options'))closePricePicker();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&priceAnchor){const button=priceAnchor;closePricePicker();button.focus();}});
 window.addEventListener('resize',closePricePicker);
-$('fresh-only').addEventListener('change',()=>{state.freshOnly=$('fresh-only').checked;render();});
+$('fresh-only').addEventListener('change',()=>{state.freshOnly=$('fresh-only').checked;render();fitStations();});
 $('sort').addEventListener('change',()=>{state.sort=$('sort').value;render();});
 $('toggle-filters').addEventListener('click',()=>{const open=$('extra-filters').hidden;$('extra-filters').hidden=!open;$('toggle-filters').setAttribute('aria-expanded',String(open));if(open){setMobileSearchOpen(false,{focus:false});$('fuel-tabs').classList.remove('mobile-open');$('mobile-fuel-toggle').setAttribute('aria-expanded','false');}});
 $('route-origin-form').addEventListener('submit',event=>{event.preventDefault();searchRoutePoint('origin');});
