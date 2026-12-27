@@ -3,7 +3,7 @@ const BUILD_ASSETS=[];
 const SHELL=[...new Set(['./','./?source=pwa','./manifest.webmanifest','./assets/icon.svg','./assets/icon-192.png','./assets/icon-512.png','./assets/apple-touch-icon.png',...BUILD_ASSETS])];
 
 self.addEventListener('install',event=>{
- event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));
+ event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(SHELL.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting()));
 });
 
 self.addEventListener('activate',event=>{
@@ -16,7 +16,7 @@ self.addEventListener('fetch',event=>{
  const url=new URL(request.url);
  if(url.origin!==self.location.origin||url.pathname.includes('/data/')||url.pathname.includes('/api/'))return;
  if(request.mode==='navigate'){
-  event.respondWith(fetch(request).then(response=>{
+  event.respondWith(fetch(request,{cache:'no-cache'}).then(response=>{
    if(response.ok)caches.open(CACHE_NAME).then(cache=>cache.put('./',response.clone()));
    return response;
   }).catch(()=>caches.match('./')));
