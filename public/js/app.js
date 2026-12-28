@@ -1,3 +1,4 @@
+import {mountResultTools} from './result-tools-8c7e70aade.mjs';
 import {shouldFitResults,mountDiscoveryControls} from './discovery-84b3e380a9.mjs';
 import {createRegionFallback} from './region-fallback-0.4.56.js';
 import {createResultFit} from './explore-0.4.47.js';
@@ -47,6 +48,7 @@ const storedFavorites=readStorage('juyu:favorites:v1',[]);
 let favoriteSnapshot=normalizeFavoriteSnapshot(readStorage('juyu:favorites:v2',null),storedFavorites);
 const storedFuel=readStorage('juyu:fuel:v1','B027');
 const params=new URLSearchParams(location.search);
+const comparedIds=new Set();
 const requestedFuel=params.get('fuel')||storedFuel;
 const state={fuel:FUEL_TYPES.some(f=>f.code===requestedFuel)?requestedFuel:'B027',view:'nearby',bounds:null,listLimit:60,center:{...APP_CONFIG.defaultCenter},envelope:null,all:[],visible:[],selected:null,query:'',brand:[],self:false,freshOnly:false,priceLevels:[],sort:'price',routeSort:'recommended',routeResultScope:'recommended',favorites:new Set(favoriteIds(favoriteSnapshot)),generation:0,controller:null,mapReady:false,mapFailed:false,searchGeneration:0,loading:false,driving:{active:false,hud:false,phase:'off',point:null,heading:null,speed:0,accuracy:null,zoomMode:'auto'}};
 saveStorage('juyu:favorites:v2',favoriteSnapshot);
@@ -467,7 +469,7 @@ function card(s,index){
  const saved=state.favorites.has(s.id),mapped=hasMapCoordinates(s),address=s.roadAddress||s.address||'주소 정보 미제공';
  const other=FUEL_TYPES.filter(f=>f.code!==state.fuel).map(f=>{const p=getFuelPrice(s,f.code);if(!p)return null;const eligible=freshness(p.priceUpdatedAt,p.fetchedAt,Date.now(),p.priceTimeStatus,p.sourceDate).eligible;return `${f.name} ${money(p.price)}${eligible?'':' (참고)'}`;}).filter(Boolean).join(' · ');
  const date=['daily_current_file','daily_price_file'].includes(s.currentPrice.priceTimeStatus)?s.currentPrice.sourceDate||'기준일 미확인':formatTime(s.currentPrice.priceUpdatedAt);
- return `<article class="station-card${state.selected===s.id?' selected':''}${s.confidence.eligible?'':' is-reference'}" data-station="${esc(s.id)}"><button class="card-main" data-action="detail" data-id="${esc(s.id)}" aria-label="${esc(s.name)} 상세 보기"><div class="card-top"><span class="station-number">${index+1}</span>${brandBadge}<h3 class="station-name">${esc(s.name)}</h3><div class="card-price">${money(s.currentPrice.price)}<small>원/L</small></div></div><div class="card-sub"><span>${esc(brand.label)}</span><span>${esc(s.facilities?.self===true?'셀프':s.facilities?.self===false?'일반':'셀프 미확인')}</span><span class="distance-label">${mapped?`직선 ${(s.distance/1000).toFixed(1)}km`:'지도 좌표 확인 중'}</span></div><p class="card-address" title="${esc(address)}">${esc(address)}</p>${other?`<p class="card-other-prices" title="${esc(other)} 원/L">${esc(other)} <small>원/L</small></p>`:''}</button><div class="card-bottom"><span class="confidence ${s.confidence.state}" title="가격 기준 ${esc(date)}">${esc(s.confidence.label)}${s.confidence.eligible?'':' · 참고 가격'}</span><div class="card-actions"><button data-action="share" data-id="${esc(s.id)}" aria-label="${esc(s.name)} 공유">${icon('share')}</button><button data-action="save" data-id="${esc(s.id)}" class="${saved?'is-saved':''}" aria-label="${esc(s.name)} ${saved?'찜 해제':'찜하기'}" aria-pressed="${saved}">${icon('heart')}</button></div></div></article>`;
+ return `<article class="station-card${state.selected===s.id?' selected':''}${s.confidence.eligible?'':' is-reference'}" data-station="${esc(s.id)}"><button class="card-main" data-action="detail" data-id="${esc(s.id)}" aria-label="${esc(s.name)} 상세 보기"><div class="card-top"><span class="station-number">${index+1}</span>${brandBadge}<h3 class="station-name">${esc(s.name)}</h3><div class="card-price">${money(s.currentPrice.price)}<small>원/L</small></div></div><div class="card-sub"><span>${esc(brand.label)}</span><span>${esc(s.facilities?.self===true?'셀프':s.facilities?.self===false?'일반':'셀프 미확인')}</span><span class="distance-label">${mapped?`직선 ${(s.distance/1000).toFixed(1)}km`:'지도 좌표 확인 중'}</span></div><p class="card-address" title="${esc(address)}">${esc(address)}</p>${other?`<p class="card-other-prices" title="${esc(other)} 원/L">${esc(other)} <small>원/L</small></p>`:''}</button><div class="card-bottom"><span class="confidence ${s.confidence.state}" title="가격 기준 ${esc(date)}">${esc(s.confidence.label)}${s.confidence.eligible?'':' · 참고 가격'}</span><div class="card-actions"><button type="button" class="hn-compare-action" data-fuel-compare="${esc(s.id)}" aria-pressed="${comparedIds.has(String(s.id))}" aria-label="${esc(s.name)} 비교함 담기">비교</button><button data-action="share" data-id="${esc(s.id)}" aria-label="${esc(s.name)} 공유">${icon('share')}</button><button data-action="save" data-id="${esc(s.id)}" class="${saved?'is-saved':''}" aria-label="${esc(s.name)} ${saved?'찜 해제':'찜하기'}" aria-pressed="${saved}">${icon('heart')}</button></div></div></article>`;
 }
 function renderEmpty(){
  if(!state.mapReady){$('results').innerHTML=state.mapFailed?'<div class="empty-state"><h3>지도를 연결하지 못했어요</h3><p>지도 연결 후 화면 안의 주유소를 확인할 수 있습니다.</p></div>':'<div class="loading-state"><div class="spinner"></div><h3>지도 영역을 확인하고 있어요</h3><p>지도가 준비되면 화면 안의 주유소를 표시합니다.</p></div>';return;}
@@ -975,3 +977,41 @@ map.init().then(()=>initializeMapViewport(startupDataPromise)).catch(()=>{state.
 
 
 mountDiscoveryControls(document,{search:'#mobile-search-toggle',filter:'#toggle-filters',count:'#result-count',share:shareFuelMap});
+
+const fuelComparison=document.createElement('dialog');
+fuelComparison.setAttribute('aria-label','담은 주유소 가격 비교');
+document.body.append(fuelComparison);
+function showFuelComparison(){
+ const heading=document.createElement('h2');
+ heading.textContent=FUEL_TYPES.find(f=>f.code===state.fuel)?.name+' 가격 비교';
+ const close=document.createElement('button');
+ close.textContent='닫기';close.onclick=()=>fuelComparison.close();
+ fuelComparison.replaceChildren(heading,close);
+ for(const id of comparedIds){
+  const station=state.all.find(s=>String(s.id)===id);
+  const line=document.createElement('p');
+  const price=station&&getFuelPrice(station,state.fuel);
+  line.textContent=(station?.name||id)+' · '+(price?.price?money(price.price)+'원/L · '+(price.sourceDate||price.priceUpdatedAt||'기준일 미확인'):'가격 정보 없음')+' ';
+  const remove=document.createElement('button');
+  remove.textContent='빼기';remove.onclick=()=>{
+    comparedIds.delete(id);fuelTools.sync(comparedIds.size);render();
+    if(comparedIds.size)showFuelComparison();else fuelComparison.close();
+  };
+  line.append(remove);fuelComparison.append(line);
+ }
+ if(!fuelComparison.open)fuelComparison.showModal();
+}
+const fuelTools=mountResultTools($('result-count').closest('.results-header'),{
+ compare:showFuelComparison,views:[['cards','카드형'],['rows','목록형'],['compact','간단형']],
+ onView:value=>{$('results').dataset.fuelView=value}
+});
+fuelTools.sync(0);
+$('results').addEventListener('click',event=>{
+ const button=event.target.closest('[data-fuel-compare]');
+ if(!button)return;
+ event.stopPropagation();
+ const id=button.dataset.fuelCompare;
+ if(!comparedIds.delete(id))comparedIds.add(id);
+ button.setAttribute('aria-pressed',String(comparedIds.has(id)));
+ fuelTools.sync(comparedIds.size);
+},true);

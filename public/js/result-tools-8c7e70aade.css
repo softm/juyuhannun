@@ -1,0 +1,14 @@
+.service-bar, .hn-care-shortcuts { flex-wrap:wrap }
+.service-bar button, .hn-care-shortcuts button, .hn-search button, .service-filters button, .hn-filter-done { white-space:nowrap; flex-shrink:0 }
+.service-filters > button:last-child, .hn-filter-done { position:sticky; bottom:0; z-index:3; min-height:44px; background:#004a43; color:white; padding-bottom:max(.5rem,env(safe-area-inset-bottom)) }
+.hn-result-tools { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; padding:.4rem }
+.hn-result-tools button, .hn-result-tools select, .hn-compare-action { font:inherit; font-size:.9rem; min-height:44px; border:1px solid #bcd5cf; border-radius:10px; background:#fff; color:#004a43; padding:.4rem .65rem; white-space:nowrap }
+.hn-compare-action[aria-pressed=true] { background:#004a43; color:white }
+@media(max-width:760px){
+  .hn-search button[type=submit], .service-bar [data-section=search] { background:#004a43!important; color:white!important }
+  .service-bar button:nth-child(3), .hn-search [data-action=filter] { background:#a5eee4!important; color:#003d37!important }
+  .service-filters > strong:first-child:not(:has(button)) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .service-filters > strong:first-child:has(button) { font-size:0 }
+  .service-filters > strong:first-child button { font-size:1.25rem }
+  .service-filters { max-height:90dvh; overflow-y:auto; scroll-padding-bottom:4rem }
+}

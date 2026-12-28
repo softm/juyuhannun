@@ -27,7 +27,14 @@
   <script type="module" src="./js/app.js"></script>
 <script defer src="./js/shell-update-0.4.57.js"></script>
 <link rel="stylesheet" href="./js/discovery-84b3e380a9.css">
-</head>
+<link rel="stylesheet" href="./js/result-tools-8c7e70aade.css">
+<style>
+#results:is([data-fuel-view=rows],[data-fuel-view=compact]) .station-card:not(.route-station-card) .card-other-prices,
+#results[data-fuel-view=compact] .station-card:not(.route-station-card) :is(.card-sub,.card-address){display:none}
+#results .card-actions{flex-wrap:wrap}
+dialog[aria-label="담은 주유소 가격 비교"]{max-width:min(92vw,640px);max-height:80dvh;border:0;border-radius:16px;overflow:auto}
+dialog[aria-label="담은 주유소 가격 비교"] button{min-height:44px;padding:8px 16px}
+</style></head>
 <body>
   <div class="hannun-startup" id="hannunStartup" role="status" aria-live="polite" aria-label="주유한눈 시작 화면"><div class="hannun-startup__card"><span class="hannun-startup__mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="m6 13 14-7 14 7-14 7Z"/><path d="m6 20 14 7 14-7M6 27l14 7 14-7"/></svg></span><strong>주유한눈</strong><p>서비스를 준비하고 있어요</p><span class="hannun-startup__track" aria-hidden="true"><i></i></span></div></div><script>(()=>{const e=document.getElementById('hannunStartup'),s=performance.now();let d=false;const r=()=>[...document.querySelectorAll('link[data-hannun-style]')].every(l=>l.rel==='stylesheet'&&l.sheet);const f=(force=false)=>{if(d)return;if(!force&&!r()){setTimeout(f,50);return}d=true;setTimeout(()=>{e.classList.add('is-ready');setTimeout(()=>e.remove(),320)},Math.max(0,360-(performance.now()-s)))};if(document.readyState==='complete')f();else addEventListener('load',()=>f(),{once:true});setTimeout(()=>f(true),8000)})();</script>
   <a class="skip" href="#results">주유소 목록으로 이동</a>
