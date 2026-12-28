@@ -338,7 +338,16 @@ function setMobileMapMenuExpanded(expanded,{restartTimer=true}={}){
 function showMobileMapMenu(){setMobileMapMenuExpanded(true);}
 for(const target of [viewTabs,$('mobile-fuel-toggle'),$('fuel-tabs'),$('toggle-filters'),$('extra-filters'),mobileSearchToggle,mobileSearchForm,mobileSearchCandidates])for(const eventName of ['pointerdown','focusin','keydown'])target?.addEventListener(eventName,showMobileMapMenu);
 mobileMapMenuToggle?.addEventListener('click',()=>setMobileMapMenuExpanded(mobileMapMenuToggle.getAttribute('aria-expanded')!=='true'));
-mobileSearchToggle?.addEventListener('click',()=>setMobileSearchOpen(!mobileSearchOpen()));
+mobileSearchToggle?.addEventListener('click',()=>{
+ if(!mobileMapView.isMobile()){setMobileSearchOpen(!mobileSearchOpen());return}
+ if($('extra-filters').hidden)$('toggle-filters').click();
+ $('fuel-filter-query').focus();
+});
+new MutationObserver(()=>{
+ const expanded=!$('extra-filters').hidden;
+ if(mobileMapView.isMobile())mobileSearchToggle?.setAttribute('aria-expanded',String(expanded));
+ if(!expanded)$('fuel-place-results').hidden=true;
+}).observe($('extra-filters'),{attributes:true,attributeFilter:['hidden']});
 for(const target of [mobileSearchForm,mobileSearchCandidates])target?.addEventListener('focusout',()=>setTimeout(()=>{const active=document.activeElement;if(!mobileSearchForm?.contains(active)&&!mobileSearchCandidates?.contains(active)&&active!==mobileSearchToggle)setMobileSearchOpen(false,{focus:false});},0));
 mobileSearchForm?.addEventListener('keydown',event=>{if(event.key!=='Escape')return;event.preventDefault();setMobileSearchOpen(false,{focus:false});mobileSearchToggle?.focus();});
 document.addEventListener('pointerdown',event=>{if(!mobileSearchOpen()||event.target.closest?.('#mobile-search-toggle,#search-form,#search-candidates'))return;setMobileSearchOpen(false,{focus:false});},true);
@@ -749,9 +758,9 @@ function renderDetail(){
 async function shareStation(id){const st=state.all.find(s=>s.id===id);if(!st)return;const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('station',id);url.searchParams.set('fuel',state.fuel);if(hasMapCoordinates(st)){url.searchParams.set('slat',String(st.lat));url.searchParams.set('slng',String(st.lng));}openLinkActions(document,{title:`${st.name} | 주유한눈`,url:url.href});}
 async function search(query,target='search-candidates',onPick){const ticket=++state.searchGeneration,box=$(target),text=query.trim();box.setAttribute('role','listbox');if(!box.hasAttribute('aria-label'))box.setAttribute('aria-label','장소 및 주소 검색 결과');if(!text){box.hidden=false;box.innerHTML='<p>장소명, 도로명 또는 지번을 입력해 주세요.</p>';return;}box.hidden=false;box.innerHTML='<p>장소와 주소를 찾고 있습니다…</p>';try{if(!state.mapReady)throw new Error('지도가 준비되면 목적지를 찾을 수 있습니다.');const results=await map.searchLocation(text);if(ticket!==state.searchGeneration)return;if(!results.length){box.innerHTML='<p>검색 결과가 없습니다. 장소명이나 주소를 다시 확인해 주세요.</p>';return;}box.innerHTML='';results.slice(0,6).forEach(item=>{const presentation=addressSearchPresentation(item),secondary=presentation.secondary?(presentation.kind==='장소'?presentation.secondary:`지번 ${presentation.secondary}`):'',b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.setAttribute('aria-selected','false');b.setAttribute('aria-label',[presentation.kind,presentation.primary,secondary].filter(Boolean).join(' · '));b.innerHTML=`<strong><span class="search-address-kind">${esc(presentation.kind)}</span><span>${esc(presentation.primary)}</span></strong>${secondary?`<small>${esc(secondary)}</small>`:''}`;b.addEventListener('click',()=>{box.hidden=true;onPick(item);});box.appendChild(b);});}catch(error){if(ticket===state.searchGeneration&&error?.name!=='AbortError')box.innerHTML=`<p>${esc(error.message||'장소 또는 주소 검색을 이용할 수 없습니다.')}</p>`;}}
 function stationSearchRows(query){return searchStations(state.all,{query,fuel:state.fuel,center:state.center,brand:state.brand,self:state.self,freshOnly:state.freshOnly,limit:12});}
-function showStationSearchResults(rows,query){
+function showStationSearchResults(rows,query,box=$('search-candidates')){
  if(shouldFitResults('keyword'))fitStations(rows);
- const box=$('search-candidates');box.hidden=false;box.setAttribute('role','listbox');box.setAttribute('aria-label',`“${query}” 주유소 검색 결과 ${rows.length}곳`);box.innerHTML='';
+ box.hidden=false;box.setAttribute('role','listbox');box.setAttribute('aria-label',`“${query}” 주유소 검색 결과 ${rows.length}곳`);box.innerHTML='';
  rows.forEach(station=>{const address=station.roadAddress||station.address||[station.routeName,station.direction].filter(Boolean).join(' · '),button=document.createElement('button');button.type='button';button.setAttribute('role','option');button.setAttribute('aria-selected','false');button.setAttribute('aria-label',`${station.name} · ${address} · ${money(station.currentPrice?.price)}원`);button.innerHTML=`<strong><span class="search-address-kind station">주유소</span><span>${esc(station.name)}</span><b class="search-station-price">${money(station.currentPrice?.price)}원</b></strong><small>${esc(address)}${station.routeName?` · ${esc(station.routeName)}${station.direction?` ${esc(station.direction)} 방향`:''}`:''}</small>`;button.addEventListener('click',()=>{box.hidden=true;state.center={lat:station.lat,lng:station.lng};state.selected=station.id;state.query=query;$('query').value=query;setMobileSearchOpen(false,{focus:false});if(state.mapReady){map.setCenter(state.center);requestAnimationFrame(()=>map.focus(station,{preserveZoom:true}));}render();});box.appendChild(button);});
 }
 
@@ -817,7 +826,7 @@ $('mobile-search-back').addEventListener('click',()=>{setMobileSearchOpen(false,
 $('mobile-fuel-toggle').addEventListener('click',()=>{const tabs=$('fuel-tabs'),open=!tabs.classList.contains('mobile-open');tabs.classList.toggle('mobile-open',open);$('mobile-fuel-toggle').setAttribute('aria-expanded',String(open));if(open){setMobileSearchOpen(false,{focus:false});$('extra-filters').hidden=true;$('toggle-filters').setAttribute('aria-expanded','false');}});
 $('focus-fuel-toggle')?.addEventListener('click',()=>{const tabs=$('focus-fuel-tabs'),open=tabs?.hidden!==false;if(tabs)tabs.hidden=!open;$('focus-fuel-toggle').setAttribute('aria-expanded',String(open));});
 document.querySelectorAll('[data-focus-fuel]').forEach(button=>button.addEventListener('click',()=>{document.querySelector(`[data-fuel="${button.dataset.focusFuel}"]`)?.click();$('focus-fuel-tabs').hidden=true;$('focus-fuel-toggle').setAttribute('aria-expanded','false');}));
-$('voice-search').addEventListener('click',()=>{const Recognition=globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition;if(!Recognition){toast('이 브라우저에서는 음성 검색을 지원하지 않습니다.');return;}const recognition=new Recognition();recognition.lang='ko-KR';recognition.interimResults=false;recognition.maxAlternatives=1;const button=$('voice-search');button.classList.add('is-listening');button.setAttribute('aria-label','음성 듣는 중');recognition.onresult=event=>{const value=event.results?.[0]?.[0]?.transcript?.trim();if(value){$('query').value=value;state.query=value;syncMobileSearchIndicator();render();toast(`“${value}”로 검색했습니다.`);}};recognition.onerror=()=>toast('음성을 인식하지 못했습니다. 다시 시도해 주세요.');recognition.onend=()=>{button.classList.remove('is-listening');button.setAttribute('aria-label','음성 검색');};try{recognition.start();}catch{button.classList.remove('is-listening');}});
+$('voice-search').addEventListener('click',()=>{const Recognition=globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition;if(!Recognition){toast('이 브라우저에서는 음성 검색을 지원하지 않습니다.');return;}const recognition=new Recognition();recognition.lang='ko-KR';recognition.interimResults=false;recognition.maxAlternatives=1;const button=$('voice-search');button.classList.add('is-listening');button.setAttribute('aria-label','음성 듣는 중');recognition.onresult=event=>{const value=event.results?.[0]?.[0]?.transcript?.trim();if(value){$('fuel-filter-query').value=$('query').value=value;state.query=value;filterResults.hidden=true;syncMobileSearchIndicator();render();toast(`“${value}”로 검색했습니다.`);}};recognition.onerror=()=>toast('음성을 인식하지 못했습니다. 다시 시도해 주세요.');recognition.onend=()=>{button.classList.remove('is-listening');button.setAttribute('aria-label','음성 검색');};try{recognition.start();}catch{button.classList.remove('is-listening');}});
 document.addEventListener('click',e=>{if(!e.target.closest('#mobile-fuel-toggle,#fuel-tabs')){$('fuel-tabs')?.classList.remove('mobile-open');$('mobile-fuel-toggle')?.setAttribute('aria-expanded','false');}if(!e.target.closest('#focus-fuel-toggle,#focus-fuel-tabs')){if($('focus-fuel-tabs'))$('focus-fuel-tabs').hidden=true;$('focus-fuel-toggle')?.setAttribute('aria-expanded','false');}});
 const brandPanel=$('map-brand-options'), brandTriggers=[...document.querySelectorAll('[data-brand-picker]')];
 let brandAnchor=null;
@@ -871,14 +880,29 @@ for(const field of [provinceField,districtField])field.addEventListener('change'
  syncFuelRegion();state.listLimit=60;renderFilteredStations();
  if(province)fitStations(regionStations());
 });
+const filterResults=$('fuel-place-results');
+filterResults.addEventListener('click',e=>{
+ if(e.target.closest('[role=option]'))$('apply-filter-conditions').click();
+});
+$('fuel-place').onclick=()=>search($('fuel-filter-query').value,'fuel-place-results',browseAddress);
+$('fuel-voice').onclick=()=>$('voice-search').click();
 $('fuel-filter-query').addEventListener('input',e=>{
+ ++state.searchGeneration;filterResults.hidden=true;
  $('query').value=e.target.value;state.query=e.target.value;state.listLimit=60;
  syncMobileSearchIndicator();renderFilteredStations();
 });
 $('fuel-filter-query').addEventListener('keydown',e=>{
- if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('apply-filter-conditions').click()}
+ if(e.key==='Enter'&&!e.isComposing){
+  e.preventDefault();
+  const query=e.target.value.trim();
+  if(!query){$('apply-filter-conditions').click();return}
+  const rows=stationSearchRows(query);
+  if(rows.length)showStationSearchResults(rows,query,filterResults);
+  else $('fuel-place').click();
+ }
 });
 $('clear-filter-conditions').addEventListener('click',()=>{
+ filterResults.hidden=true;
  ++state.searchGeneration;
  $('search-candidates').hidden=true;
  province=district='';syncFuelRegion();

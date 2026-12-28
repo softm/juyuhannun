@@ -39,7 +39,10 @@ dialog[aria-label="담은 주유소 가격 비교"] button{min-height:44px;paddi
 </style><style>
 .fuel-region:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px;grid-column:1/-1}
 .fuel-region select,#fuel-filter-query{min-width:0;box-sizing:border-box;width:100%;font-size:16px;min-height:44px;color:#163f36;border:1px solid #c8d8d2;background:white;border-radius:10px;padding:6px}
-#fuel-filter-query{grid-column:1/-1}
+#extra-filters .fuel-query-line{display:flex;gap:6px;grid-column:1/-1;min-width:0}
+#extra-filters .fuel-query-line button{flex:0 0 auto;min-width:44px;min-height:44px;border-radius:10px;background:#e7f6f3;color:#004a43;border:1px solid #b0d5cd}
+#fuel-place-results:not([hidden]){display:grid;gap:4px;grid-column:1/-1}
+#fuel-place-results button{display:grid;gap:4px;min-height:44px;text-align:left;color:#163f36;background:#fff;border:1px solid #b0d5cd;padding:6px;border-radius:8px}
 #search-form .fuel-address{flex:none;padding:0 6px;min-height:34px;border:1px solid #afc9c4;border-radius:8px;color:#004a43;background:#fff;font-size:13px;white-space:nowrap}
 @media(min-width:1001px){
  .sidebar>#fuel-region{padding:10px 16px 0;flex:none}
@@ -81,13 +84,14 @@ dialog[aria-label="담은 주유소 가격 비교"] button{min-height:44px;paddi
 <button type="button" class="price-picker-trigger" data-price-picker aria-expanded="false" aria-controls="quick-price-options">가격수준 ▾</button>
         </div>
         <div class="filter-line"><button id="toggle-filters" class="filter-button" aria-expanded="false" aria-controls="extra-filters"><span class="icon" data-icon="sliders"></span>필터<span id="price-level-indicator" class="price-level-indicator" aria-hidden="true" hidden></span></button></div>
-        <button type="button" id="mobile-search-toggle" class="mobile-search-toggle" aria-expanded="false" aria-controls="search-form" aria-label="검색 열기" title="검색 열기"><span class="icon" data-icon="search"></span><span id="mobile-search-label">검색</span><span id="mobile-search-indicator" class="mobile-search-indicator" aria-hidden="true" hidden></span></button>
+        <button type="button" id="mobile-search-toggle" class="mobile-search-toggle" aria-expanded="false" aria-controls="extra-filters" aria-label="검색 열기" title="검색 열기"><span class="icon" data-icon="search"></span><span id="mobile-search-label">검색</span><span id="mobile-search-indicator" class="mobile-search-indicator" aria-hidden="true" hidden></span></button>
         <div id="extra-filters" class="extra-filters filter-popover" hidden>
           <div class="fuel-region" id="fuel-region">
             <select id="fuel-province" aria-label="시도"><option value="">전국</option></select>
             <select id="fuel-district" aria-label="시군구"><option value="">전체 시군구</option></select>
           </div>
-          <input type="search" id="fuel-filter-query" aria-label="주유소명 또는 주소" placeholder="주유소명 또는 주소">
+          <div class="fuel-query-line"><input type="search" id="fuel-filter-query" aria-label="주유소명 또는 주소" placeholder="주유소명 또는 주소"><button type="button" id="fuel-place" aria-label="주소로 찾기">주소</button><button type="button" id="fuel-voice" aria-label="음성으로 찾기">음성</button></div>
+          <div id="fuel-place-results" hidden></div>
           <div id="fuel-conditions" role="group" aria-label="적용 조건" hidden></div>
           <div class="filter-popover-head"><strong>추가 필터</strong><span>선택하면 지도와 목록에 바로 적용됩니다.</span></div>
           <div class="price-level-filter" role="group" aria-label="가격 수준 복수 선택">
