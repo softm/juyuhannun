@@ -1,5 +1,5 @@
 // softm/hannun-map-web @ b426bf4149407e1a20309e4734a1025cb178661b
-import {districtName} from './discovery-rail-b426bf4149.mjs';
+import {fuelRegion,fuelProvince} from './fuel-region.js';
 import {mountResultTools} from './result-tools-8c7e70aade.mjs';
 import {shouldFitResults,mountDiscoveryControls} from './discovery-84b3e380a9.mjs';
 import {createRegionFallback} from './region-fallback-0.4.56.js';
@@ -13,7 +13,7 @@ import {createMapLoadingController} from '../shared/map-loading.js';
 import {beginActionProgress} from '../shared/action-progress.js';
 import {mountBottomAd,mountStationDetailAd,mountStationListAds,setAdsSuppressed} from './adfit.js';
 import {loadStationData,loadStaticJSON,mergeStationData,reselectStationPrices} from './data-loader.js';
-import {normalizeSearchText,matchesBrand,FUEL_TYPES,BRANDS,escapeHTML as esc,money,finite,distanceMeters,getFuelPrice,freshness,formatTime,filterStations,searchStations,summarizeVisiblePrices,priceBandsForStations,filterPriceLevelRows,hasMapCoordinates,stationNavigationURL} from './core.js';
+import {matchesBrand,FUEL_TYPES,BRANDS,escapeHTML as esc,money,finite,distanceMeters,getFuelPrice,freshness,formatTime,filterStations,searchStations,summarizeVisiblePrices,priceBandsForStations,filterPriceLevelRows,hasMapCoordinates,stationNavigationURL} from './core.js';
 import {createRouteModeController,selectRouteDisplayRows} from './route-mode.js';
 import {createRouteSimulationController} from './route-simulation.js';
 import {addressSearchPresentation} from './address-search.js';
@@ -74,17 +74,8 @@ const sharedMap=(()=>{
 const provinceField=$('fuel-province'),districtField=$('fuel-district');
 let regionRows,province='',district='';
 const regions=new WeakMap();
-const provinceKeys=new Set('서울 부산 대구 인천 광주 대전 울산 세종 경기 강원 충북 충남 전북 전남 경북 경남 제주'.split(' '));
-function fuelProvince(first){
- const key=normalizeSearchText(first).replace(/^(제주)도$/,'$1');
- return provinceKeys.has(key)?key:'';
-}
 function regionOf(row){
- if(!regions.has(row)){
-  const address=(row.roadAddress||row.address||'').trim();
-  const first=address.split(/\s+/)[0];
-  regions.set(row,{province:fuelProvince(first),district:districtName(address)});
- }
+ if(!regions.has(row))regions.set(row,fuelRegion(row.roadAddress||row.address));
  return regions.get(row);
 }
 function syncFuelRegion(){
@@ -101,7 +92,7 @@ function syncFuelRegion(){
  districtField.replaceChildren(...choices(local.map(s=>regionOf(s).district),'전체 시군구'));
  districtField.value=district;district=districtField.value;
  if(!district)districtField.value='';
- districtField.disabled=!local.length;
+ districtField.disabled=districtField.options.length<2;
 }
 function syncFuelConditions(){
  const chips=$('fuel-conditions'),trigger=$('toggle-filters'),count=$('price-level-indicator');
