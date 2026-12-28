@@ -1,3 +1,5 @@
+// softm/hannun-map-web @ 5092252ea403ed20915ad32cbd354e4507ef629f
+import {districtName} from './discovery-rail-5092252ea4.mjs';
 import {mountResultTools} from './result-tools-8c7e70aade.mjs';
 import {shouldFitResults,mountDiscoveryControls} from './discovery-84b3e380a9.mjs';
 import {createRegionFallback} from './region-fallback-0.4.56.js';
@@ -69,10 +71,45 @@ const sharedMap=(()=>{
  state.freshOnly=$('fresh-only').checked=params.get('fresh')==='1';
  return {lat,lng,zoom};
 })();
+const provinceField=$('fuel-province'),districtField=$('fuel-district');
+let regionRows,province='',district='';
+const regions=new WeakMap();
+function regionOf(row){
+ if(!regions.has(row)){
+  const address=(row.roadAddress||row.address||'').trim();
+  const first=address.split(/\s+/)[0];
+  regions.set(row,{province:/^[가-힣]+(?:시|도)$/.test(first)?first:'',district:districtName(address)});
+ }
+ return regions.get(row);
+}
+function syncFuelRegion(){
+ const choices=(values,label)=>[new Option(label,''),...[...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko')).map(v=>new Option(v,v))];
+ if(regionRows!==state.all){
+  const initial=!regionRows;
+  regionRows=state.all;
+  provinceField.replaceChildren(...choices(regionRows.map(s=>regionOf(s).province),'전국'));
+  if(initial&&sharedMap){province=params.get('province')||'';district=params.get('district')||''}
+ }
+ provinceField.value=province;province=provinceField.value;
+ if(!province)provinceField.value='';
+ const local=province?regionRows.filter(s=>regionOf(s).province===province):[];
+ districtField.replaceChildren(...choices(local.map(s=>regionOf(s).district),'전체 시군구'));
+ districtField.value=district;district=districtField.value;
+ if(!district)districtField.value='';
+ districtField.disabled=!local.length;
+}
+function regionStations(){
+ if(!province||state.view!=='nearby'||state.driving.active)return state.all;
+ return state.all.filter(row=>regionOf(row).province===province&&(!district||regionOf(row).district===district));
+}
 function shareFuelMap(){
  const url=new URL(location.pathname,location.origin);
  const {lat,lng}=state.mapReady?map.getCenter():state.center;
  for(const [key,value] of Object.entries({mapLat:lat,mapLng:lng,mapZoom:map.map?.getZoom()||14,fuel:state.fuel,self:+state.self,fresh:+state.freshOnly}))url.searchParams.set(key,String(value));
+ if(province&&state.view==='nearby'&&!state.driving.active){
+  url.searchParams.set('province',province);
+  if(district)url.searchParams.set('district',district);
+ }
  if(state.query)url.searchParams.set('q',state.query.slice(0,200));
  url.searchParams.set('sort',state.sort);
  for(const code of state.brand)url.searchParams.append('brand',code);
@@ -423,9 +460,11 @@ function render(){
  if(state.view==='route'){renderRouteView();return;}
  syncRouteResultsToggle();
  const now=Date.now();refreshPriceSelection(now);
+ if(state.all.length&&regionRows!==state.all)syncFuelRegion();
+ $('fuel-region').hidden=state.view!=='nearby'||state.driving.active;
  const filterCenter=state.driving.active&&state.driving.point?state.driving.point:state.center;
  const filterBounds=state.driving.active?drivingSearchBounds(filterCenter):state.bounds;
- let baseRows=filterStations(state.all,{fuel:state.fuel,center:filterCenter,bounds:filterBounds,query:state.query,brand:state.brand,self:state.self,freshOnly:state.freshOnly,favorites:state.view==='saved'?state.favorites:null,sort:state.sort,now});
+ let baseRows=filterStations(regionStations(),{fuel:state.fuel,center:filterCenter,bounds:filterBounds,query:state.query,brand:state.brand,self:state.self,freshOnly:state.freshOnly,favorites:state.view==='saved'?state.favorites:null,sort:state.sort,now});
  if(state.driving.active)baseRows=drivingMapStations(baseRows);
  const priceBands=priceBandsForStations(baseRows,state.fuel,now);
  const filtered=filterPriceLevelRows(baseRows,state.priceLevels,priceBands,state.fuel,now);
@@ -764,10 +803,23 @@ document.querySelectorAll('[data-price-level]').forEach(button=>button.addEventL
  renderFilteredStations();
 }));
 syncPriceLevelButtons();
+for(const field of [provinceField,districtField])field.addEventListener('change',()=>{
+ province=provinceField.value;district=field===provinceField?'':districtField.value;
+ syncFuelRegion();state.listLimit=60;renderFilteredStations();
+ if(province)fitStations(regionStations());
+});
+$('fuel-filter-query').addEventListener('input',e=>{
+ $('query').value=e.target.value;state.query=e.target.value;state.listLimit=60;
+ syncMobileSearchIndicator();renderFilteredStations();
+});
+$('fuel-filter-query').addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('apply-filter-conditions').click()}
+});
 $('clear-filter-conditions').addEventListener('click',()=>{
  ++state.searchGeneration;
  $('search-candidates').hidden=true;
- state.query=$('query').value='';
+ province=district='';syncFuelRegion();
+ state.query=$('fuel-filter-query').value=$('query').value='';
  state.sort=$('sort').value='price';
  state.brand=[];state.priceLevels=[];state.listLimit=60;
  state.self=$('self-only').checked=false;
@@ -795,7 +847,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&priceAnchor){const 
 window.addEventListener('resize',closePricePicker);
 $('fresh-only').addEventListener('change',()=>{state.freshOnly=$('fresh-only').checked;renderFilteredStations();});
 $('sort').addEventListener('change',()=>{state.sort=$('sort').value;render();});
-$('toggle-filters').addEventListener('click',()=>{const open=$('extra-filters').hidden;$('extra-filters').hidden=!open;$('toggle-filters').setAttribute('aria-expanded',String(open));if(open){setMobileSearchOpen(false,{focus:false});$('fuel-tabs').classList.remove('mobile-open');$('mobile-fuel-toggle').setAttribute('aria-expanded','false');}});
+$('toggle-filters').addEventListener('click',()=>{const open=$('extra-filters').hidden;if(open)$('fuel-filter-query').value=state.query;$('extra-filters').hidden=!open;$('toggle-filters').setAttribute('aria-expanded',String(open));if(open){setMobileSearchOpen(false,{focus:false});$('fuel-tabs').classList.remove('mobile-open');$('mobile-fuel-toggle').setAttribute('aria-expanded','false');}});
 $('route-origin-form').addEventListener('submit',event=>{event.preventDefault();searchRoutePoint('origin');});
 $('route-destination-form').addEventListener('submit',event=>{event.preventDefault();searchRoutePoint('destination');});
 $('route-origin-current').addEventListener('click',()=>useCurrentLocationForRoute({fresh:true}));
@@ -925,7 +977,7 @@ document.querySelectorAll('[data-install-app]').forEach(button=>button.addEventL
 $('install-dialog-action')?.addEventListener('click',requestWebAppInstall);
 window.addEventListener('appinstalled',()=>{deferredInstallPrompt=null;syncInstallUI();closeDialog('install-dialog');toast('주유한눈이 홈 화면에 설치되었습니다.');});
 syncInstallUI();
-$('locate').addEventListener('click',async()=>{const b=$('locate'),token=regionView.begin();b.disabled=true;try{if(!state.mapReady)throw new Error('지도가 준비되는 중입니다.');const position=await map.locate();lastLocatedPoint={lat:position.lat,lng:position.lng};state.center={lat:position.lat,lng:position.lng};toast('현재 위치 주변으로 이동했습니다.');}catch(error){if(state.mapReady)recoverStationRegion(error,token);toast(error.message||'현재 위치를 확인하지 못했습니다. 위치 권한을 확인해 주세요.');}finally{b.disabled=false;}});
+$('locate').addEventListener('click',async()=>{province=district='';syncFuelRegion();const b=$('locate'),token=regionView.begin();b.disabled=true;try{if(!state.mapReady)throw new Error('지도가 준비되는 중입니다.');const position=await map.locate();lastLocatedPoint={lat:position.lat,lng:position.lng};state.center={lat:position.lat,lng:position.lng};toast('현재 위치 주변으로 이동했습니다.');}catch(error){if(state.mapReady)recoverStationRegion(error,token);toast(error.message||'현재 위치를 확인하지 못했습니다. 위치 권한을 확인해 주세요.');}finally{b.disabled=false;}});
 for(const id of ['open-info','footer-info'])$(id).addEventListener('click',()=>showDialog('info-dialog'));
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.close==='detail-dialog'&&mobileMapView.isMobile())mobileMapView.closeDetail();else closeDialog(b.dataset.close);}));
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}));

@@ -35,6 +35,9 @@
 dialog[aria-label="담은 주유소 가격 비교"]{max-width:min(92vw,640px);max-height:80dvh;border:0;border-radius:16px;overflow:auto}
 dialog[aria-label="담은 주유소 가격 비교"] button{min-height:44px;padding:8px 16px}
 </style><style>
+.fuel-region:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px;grid-column:1/-1}
+.fuel-region select,#fuel-filter-query{min-width:0;box-sizing:border-box;width:100%;font-size:16px;min-height:44px;color:#163f36;border:1px solid #c8d8d2;background:white;border-radius:10px;padding:6px}
+#fuel-filter-query{grid-column:1/-1}
 .fuel-query-actions{display:flex;gap:8px;grid-column:1/-1;position:sticky;bottom:0;padding:8px 0 max(8px,env(safe-area-inset-bottom));background:white;z-index:2}
 .fuel-query-actions button{flex:1;font:inherit;font-size:14px;min-height:44px;border:1px solid #c8d8d2;border-radius:10px;background:white;color:#163f36}
 #apply-filter-conditions{background:#004a43;color:white}
@@ -69,6 +72,11 @@ dialog[aria-label="담은 주유소 가격 비교"] button{min-height:44px;paddi
         <div class="filter-line"><button id="toggle-filters" class="filter-button" aria-expanded="false" aria-controls="extra-filters"><span class="icon" data-icon="sliders"></span>필터<span id="price-level-indicator" class="price-level-indicator" aria-hidden="true" hidden></span></button></div>
         <button type="button" id="mobile-search-toggle" class="mobile-search-toggle" aria-expanded="false" aria-controls="search-form" aria-label="검색 열기" title="검색 열기"><span class="icon" data-icon="search"></span><span id="mobile-search-label">검색</span><span id="mobile-search-indicator" class="mobile-search-indicator" aria-hidden="true" hidden></span></button>
         <div id="extra-filters" class="extra-filters filter-popover" hidden>
+          <div class="fuel-region" id="fuel-region">
+            <select id="fuel-province" aria-label="시도"><option value="">전국</option></select>
+            <select id="fuel-district" aria-label="시군구"><option value="">전체 시군구</option></select>
+          </div>
+          <input type="search" id="fuel-filter-query" aria-label="주유소명 또는 주소" placeholder="주유소명 또는 주소">
           <div class="filter-popover-head"><strong>추가 필터</strong><span>선택하면 지도와 목록에 바로 적용됩니다.</span></div>
           <div class="price-level-filter" role="group" aria-label="가격 수준 복수 선택">
             <div class="price-level-filter-heading"><strong>가격 수준</strong><small>여러 개 선택 가능</small></div>
