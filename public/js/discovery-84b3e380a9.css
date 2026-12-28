@@ -1,0 +1,8 @@
+[data-hn-discovery="share"] { margin-inline-start:.5rem; border:1px solid currentColor; border-radius:.65rem; background:Canvas; color:#075f56; padding:.5rem .75rem; font:inherit; white-space:nowrap }
+@media(max-width: 760px) {
+  [data-hn-discovery="search"] { background-color:#004a43!important; color:white!important }
+  [data-hn-discovery="filter"] { background-color:#a5eee4!important; color:#003d37!important }
+  [data-hn-discovery="heading"] { position:absolute!important; width:1px!important; height:1px!important; overflow:hidden!important; clip-path:inset(50%) }
+  [data-hn-discovery="submit"] { position:sticky!important; bottom:0; z-index:2; min-height:44px; padding-bottom:max(.5rem,env(safe-area-inset-bottom)); background-color:#004a43; color:white; white-space:nowrap }
+  [data-hn-discovery="share"] { min-height:44px }
+}
