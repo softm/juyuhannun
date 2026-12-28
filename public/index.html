@@ -38,6 +38,13 @@ dialog[aria-label="담은 주유소 가격 비교"] button{min-height:44px;paddi
 .fuel-region:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px;grid-column:1/-1}
 .fuel-region select,#fuel-filter-query{min-width:0;box-sizing:border-box;width:100%;font-size:16px;min-height:44px;color:#163f36;border:1px solid #c8d8d2;background:white;border-radius:10px;padding:6px}
 #fuel-filter-query{grid-column:1/-1}
+#search-form .fuel-address{flex:none;padding:0 6px;min-height:34px;border:1px solid #afc9c4;border-radius:8px;color:#004a43;background:#fff;font-size:13px;white-space:nowrap}
+@media(min-width:1001px){
+ .sidebar>#fuel-region{padding:10px 16px 0;flex:none}
+ #search-form .voice-search{display:inline-flex;flex:none;align-items:center;justify-content:center;width:34px;height:34px;padding:0;background:white;color:#004a43;border-radius:8px}
+ #search-form .voice-search svg{width:18px;height:18px}
+ #search-form{gap:5px}
+}
 #fuel-conditions:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1;min-width:0}
 #fuel-conditions button{font:inherit;font-size:14px;max-width:100%;overflow-wrap:anywhere;min-height:40px;border:1px solid #afc9c4;background:#edfaf5;color:#15473e;border-radius:18px;padding:5px 10px}
 .fuel-query-actions{display:flex;gap:8px;grid-column:1/-1;position:sticky;bottom:0;padding:8px 0 max(8px,env(safe-area-inset-bottom));background:white;z-index:2}
