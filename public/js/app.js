@@ -61,6 +61,8 @@ const sharedMap=(()=>{
  const lat=Number(params.get('mapLat')),lng=Number(params.get('mapLng')),zoom=Number(params.get('mapZoom'));
  if(sharedId||!(lat>=32&&lat<=40&&lng>=123&&lng<=133&&Number.isInteger(zoom)&&zoom>=5&&zoom<=21))return null;
  state.center={lat,lng};
+ state.query=$('query').value=(params.get('q')||'').slice(0,200);
+ state.sort=$('sort').value=params.get('sort')==='distance'?'distance':'price';
  state.brand=[...new Set(params.getAll('brand').filter(k=>Object.hasOwn(BRANDS,k)))];
  state.priceLevels=['low','mid','high'].filter(k=>params.getAll('level').includes(k));
  state.self=$('self-only').checked=params.get('self')==='1';
@@ -71,6 +73,8 @@ function shareFuelMap(){
  const url=new URL(location.pathname,location.origin);
  const {lat,lng}=state.mapReady?map.getCenter():state.center;
  for(const [key,value] of Object.entries({mapLat:lat,mapLng:lng,mapZoom:map.map?.getZoom()||14,fuel:state.fuel,self:+state.self,fresh:+state.freshOnly}))url.searchParams.set(key,String(value));
+ if(state.query)url.searchParams.set('q',state.query.slice(0,200));
+ url.searchParams.set('sort',state.sort);
  for(const code of state.brand)url.searchParams.append('brand',code);
  for(const level of state.priceLevels)url.searchParams.append('level',level);
  openLinkActions(document,{title:'주유한눈 지도',url:url.href});
@@ -760,6 +764,22 @@ document.querySelectorAll('[data-price-level]').forEach(button=>button.addEventL
  renderFilteredStations();
 }));
 syncPriceLevelButtons();
+$('clear-filter-conditions').addEventListener('click',()=>{
+ ++state.searchGeneration;
+ $('search-candidates').hidden=true;
+ state.query=$('query').value='';
+ state.sort=$('sort').value='price';
+ state.brand=[];state.priceLevels=[];state.listLimit=60;
+ state.self=$('self-only').checked=false;
+ state.freshOnly=$('fresh-only').checked=false;
+ syncBrands();syncPriceLevelButtons();syncMobileSearchIndicator();
+ renderFilteredStations();
+});
+$('apply-filter-conditions').addEventListener('click',()=>{
+ $('extra-filters').hidden=true;
+ $('toggle-filters').setAttribute('aria-expanded','false');
+ $('toggle-filters').focus({preventScroll:true});
+});
 const pricePanel=$('quick-price-options');
 let priceAnchor=null;
 function closePricePicker(){pricePanel.hidden=true;document.querySelectorAll('[data-price-picker]').forEach(b=>b.setAttribute('aria-expanded','false'));priceAnchor=null;}
