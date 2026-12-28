@@ -708,7 +708,11 @@ function renderDetail(){
  $('detail-content').innerHTML=`<div class="station-focus-detail">
    <p class="focus-breadcrumb">${esc(stationRegion(station))} <span>·</span> 주유소 <span>·</span> ${esc(brand)}</p>
    <div class="detail-title-row"><h2>${esc(station.name)}</h2><button type="button" class="detail-favorite" data-action="save" data-id="${esc(station.id)}" aria-label="${esc(station.name)} ${state.favorites.has(station.id)?'찜 해제':'찜하기'}" title="${state.favorites.has(station.id)?'찜 해제':'찜하기'}" aria-pressed="${state.favorites.has(station.id)}">${icon('heart')}</button></div>
-   <div class="focus-brand-badge">${detailBrandLogo}<span>${esc(brand)}${f.self===true?' · 셀프':''}</span></div>
+   <div data-hn-badges>
+     <div class="focus-brand-badge" data-hn-badge>${detailBrandLogo}<span>${esc(brand)}</span></div>
+     ${facilityLabels.map(label=>`<span data-hn-badge="info">${esc(label)}</span>`).join('')}
+     ${!confidence.eligible?`<span data-hn-badge="caution">${esc(currentFuel)} · ${esc(confidence.label)}</span>`:''}
+   </div>
    <div class="focus-primary-actions">
      <button type="button" class="other-stations-button" data-action="show-list">다른 주유소 <strong>${others}</strong><span aria-hidden="true">→</span></button>
    </div>
@@ -721,17 +725,17 @@ function renderDetail(){
      <button type="button" role="tab" class="active" aria-selected="true" data-detail-tab="basic">기본정보</button>
      <button type="button" role="tab" aria-selected="false" data-detail-tab="detail">상세정보</button>
    </div>
-   <section class="focus-tab-panel" data-detail-panel="basic">
+   <section data-hn-card class="focus-tab-panel" data-detail-panel="basic">
      <h3>위치 · 연락처</h3>
      <div class="contact-row contact-address"><span class="contact-icon">${icon('pin')}</span><div><small>주소</small><p>${esc(address)}</p></div>${navigationAction}</div>
      <div class="contact-row"><span class="contact-icon">${icon('phone')}</span><div><small>전화번호</small><p>${phone?`<a href="tel:${esc(phone)}">${esc(phone)} · 전화 걸기</a>`:'전화번호 정보 미제공'}</p></div></div>
      <div class="contact-row"><span class="contact-icon">${icon('clock')}</span><div><small>운영시간</small><p>${esc(stationHours(station))}</p></div></div>
      <div class="focus-inline-actions"><button type="button" data-action="copy-address" data-id="${esc(station.id)}">주소 복사</button><button type="button" data-action="share" data-id="${esc(station.id)}">공유</button><button type="button" data-action="save" data-id="${esc(station.id)}" aria-pressed="${state.favorites.has(station.id)}">${state.favorites.has(station.id)?'찜 해제':'찜하기'}</button></div>
    </section>
-   <section class="focus-tab-panel" data-detail-panel="detail" hidden>
+   <section data-hn-card class="focus-tab-panel" data-detail-panel="detail" hidden>
      <h3>가격 · 시설 상세</h3>
      <dl class="focus-detail-meta"><dt>선택 유종</dt><dd>${esc(currentFuel)} ${selectedPrice?money(selectedPrice.price)+'원/L':'가격 미제공'}</dd><dt>가격 기준</dt><dd>${esc(priceBasis)}</dd><dt>수집 시각</dt><dd>${esc(formatTime(selectedPrice?.fetchedAt))}</dd><dt>자료 출처</dt><dd><a href="https://www.opinet.co.kr/" target="_blank" rel="noopener noreferrer">${esc(selectedPrice?.source?.name||'한국석유공사 오피넷')} ↗</a></dd><dt>시설</dt><dd>${esc(facilityLabels.join(' · ')||'시설 정보 미제공')}</dd>${routeMeta}<dt>거리</dt><dd>${routeRow?`경로까지 직선 ${(routeRow.proximityMeters/1000).toFixed(1)} km`:hasMapCoordinates(station)?`검색 중심에서 직선 ${(distanceMeters(state.center,station)/1000).toFixed(1)} km`:'좌표 확인 중'}</dd></dl>
-     ${!confidence.eligible?'<p class="detail-warn">가격 기준시각이 확인되지 않았거나 오래된 자료는 최저가·절약액 추천에서 제외합니다.</p>':''}
+     ${!confidence.eligible?'<p class="detail-warn">가격 미확인·지연 시 최저가 추천 제외</p>':''}
    </section>
    <div id="station-detail-ad-host" class="station-detail-ad-host"></div>
  </div>`;
