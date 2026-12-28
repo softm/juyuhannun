@@ -60,7 +60,15 @@ export function mountDiscoveryRail(ui,{region,district,sort,input,reset,share,to
   shareButton.type='button';shareButton.textContent='공유';
   shareButton.addEventListener('click',share,options);
   const sortSelect=mirror(sort,'결과 정렬');
-  count.after(shareButton,sortSelect);
+  const totalLabel=element('span','hn-discovery-total');
+  totalLabel.setAttribute('aria-live','polite');
+  count.after(totalLabel,shareButton,sortSelect);
+  const chips=doc.querySelector('.service-controls .hn-active-filters, #activeConditions')||root.querySelector('.hn-active-filters');
+  const triggers=[...root.querySelectorAll('.hn-filterrow [data-action=filter]')];
+  const badges=triggers.map(button=>{
+    const badge=element('span','hn-filter-count');button.append(badge);return badge;
+  });
+  const initialText=dialog.querySelector(':scope > button:last-child').textContent;
   const done=dialog.querySelector(':scope > button:last-child');
   const clear=element('button','hn-discovery-reset','검색 조건 초기화');
   clear.type='button';clear.textContent='초기화';
@@ -69,7 +77,15 @@ export function mountDiscoveryRail(ui,{region,district,sort,input,reset,share,to
   const media=win.matchMedia('(max-width:1000px)');
   function sync(){
     for(const update of mirrors)update();
-    if(total && total!==count)shareButton.title=total.textContent.trim()+' · 현재 지도 공유';
+    const amount=node=>Number(node?.textContent.match(/[0-9][0-9,]*/)?.[0].replaceAll(',',''));
+    const all=amount(total),shown=amount(count);
+    totalLabel.hidden=!(all>shown);
+    totalLabel.textContent=all>shown?'전체 '+all.toLocaleString('ko-KR')+'건':'';
+    for(const badge of badges){
+      const n=chips?.querySelectorAll('button:not(.hn-reset-filters)').length||0;
+      badge.hidden=!n;badge.textContent=n?String(n):'';
+      badge.parentNode.setAttribute('aria-label',n?'필터, 적용 조건 '+n+'개':'필터');
+    }
     if(doc.activeElement!==query&&!dirty)query.value=input.value;
   }
   let dirty=false;
@@ -89,13 +105,14 @@ export function mountDiscoveryRail(ui,{region,district,sort,input,reset,share,to
   }
   query.addEventListener('input',()=>{dirty=true},options);
   query.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();done.click()}},options);
-  done.addEventListener('click',apply,options);
+  // Run before the service closes the dialog and restores input focus.
+  done.addEventListener('click',apply,{...options,capture:true});
   done.textContent='조회';
   dialog.classList.add('hn-discovery-dialog');
   root.classList.add('hn-discovery-enabled');
   const observer=new win.MutationObserver(layout);
   observer.observe(dialog,{attributes:true,attributeFilter:['open']});
-  for(const node of [region,district,sort,total].filter(Boolean)){
+  for(const node of [region,district,sort,total,count,chips].filter(Boolean)){
     observer.observe(node,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled']});
     node.addEventListener('change',sync,options);
   }
@@ -104,7 +121,9 @@ export function mountDiscoveryRail(ui,{region,district,sort,input,reset,share,to
   return {sync,destroy(){
     scope.abort();observer.disconnect();
     for(const field of originals)field.classList.remove('hn-rail-original');
-    for(const node of [row,query,shareButton,sortSelect])node.remove();
+    done.textContent=initialText;
+    for(const button of triggers)button.setAttribute('aria-label','필터');
+    for(const node of [row,query,shareButton,sortSelect,totalLabel,...badges])node.remove();
     dialog.classList.remove('hn-discovery-dialog');root.classList.remove('hn-discovery-enabled');
   }};
 }
