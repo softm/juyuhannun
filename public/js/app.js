@@ -493,7 +493,7 @@ function renderRouteView(){
  const drivingStation=state.driving.point&&Number.isFinite(state.driving.heading)?drivingMapStations(rows)[0]:null;syncDrivingStationStatus(drivingStation);
  syncRouteResultsToggle({total:allRows.length,recommended:recommendedRows.length,ready:Boolean(response?.baseRoute)});
  $('result-count').textContent=rows.length.toLocaleString('ko-KR');$('results-title').textContent='가는 길 주유소';syncFocusDockList(rows.length,{routeResults:Boolean(routeMode.state.response?.baseRoute)});
- const scopeSummary=state.routeResultScope==='recommended'?`추천 ${rows.length.toLocaleString('ko-KR')}곳 · 전체 ${allRows.length.toLocaleString('ko-KR')}곳`:`전체 ${rows.length.toLocaleString('ko-KR')}곳 · 추천 ${recommendedRows.length.toLocaleString('ko-KR')}곳`;
+ const scopeSummary=state.routeResultScope==='recommended'?`추천 표시 · 전체 ${allRows.length.toLocaleString('ko-KR')}곳`:`전체 표시 · 추천 ${recommendedRows.length.toLocaleString('ko-KR')}곳`;
  $('coverage-hint').textContent=state.driving.active?`주행 탐색 · ${drivingStation?.name||'주유소 확인 중'} · ${scopeSummary}`:response?.baseRoute?`${scopeSummary} · 우회 검증 ${Number(response.checkedCount||0).toLocaleString('ko-KR')}곳 · 지도 이동과 무관`:'목적지를 선택하면 실제 자동차 경로 주변 후보를 표시합니다.';
  if(routeMode.state.loading)$('results').innerHTML='<div class="loading-state"><div class="spinner"></div><h3>가는 길의 주유소를 확인하고 있어요</h3><p>기본경로 1회와 우선 후보의 실제 경유 경로를 비교합니다.</p></div>';
  else if(!rows.length){const message=routeMode.state.error?.message||(response?.baseRoute?'조건에 맞는 경로상 주유소가 없습니다. 탐색 조건에서 거리나 우회시간을 넓혀 보세요.':'목적지를 선택한 뒤 경로상 주유소 보기를 눌러 주세요.');$('results').innerHTML=`<div class="empty-state"><div class="empty-icon">${icon('route')}</div><h3>목적지 가는 길의 주유소</h3><p>${esc(message)}</p></div>`;}
@@ -534,7 +534,7 @@ function render(){
  $('results-title').textContent=state.view==='saved'?'찜한 주유소':'지도 안 주유소';
  syncFocusDockList(filtered.length);
  const total=state.envelope?.coverage?.totalPriceStations??state.all.length,mapped=collectionStats().mapped,summary=summarizeVisiblePrices(filtered);
- $('coverage-hint').textContent=state.driving.active?`주행방향 우선 ${filtered.length.toLocaleString('ko-KR')}곳 · 탐색 ${drivingStation?.name||'주유소 확인 중'} · 파랑=이동동선 · 초록 점선=예측동선`:`현재 지도 ${filtered.length.toLocaleString('ko-KR')}곳 · 최신 비교 ${summary.comparable.toLocaleString('ko-KR')}곳 · 좌표 ${mapped.toLocaleString('ko-KR')}/${total.toLocaleString('ko-KR')}곳 확보`;
+ $('coverage-hint').textContent=state.driving.active?`주행방향 우선 · 탐색 ${drivingStation?.name||'주유소 확인 중'} · 파랑=이동동선 · 초록 점선=예측동선`:`최신 비교 ${summary.comparable.toLocaleString('ko-KR')}곳 · 좌표 ${mapped.toLocaleString('ko-KR')}/${total.toLocaleString('ko-KR')}곳 확보`;
  if(!filtered.length)renderEmpty();else{const shown=filtered.slice(0,state.listLimit);$('results').innerHTML=shown.map((s,i)=>card(s,i)+(!state.driving.active&&[5,11,17].includes(i)?`<div class="station-detail-ad" data-list-ad="${[5,11,17].indexOf(i)}" aria-label="광고"></div>`:'')).join('')+(filtered.length>state.listLimit?`<button class="load-more" data-action="load-more">${Math.min(60,filtered.length-state.listLimit)}곳 더 보기 · ${state.listLimit.toLocaleString('ko-KR')}/${filtered.length.toLocaleString('ko-KR')}곳</button>`:'');if(!state.driving.active)mountStationListAds($('results').querySelectorAll('[data-list-ad]'));}
  if(state.mapReady){
   const refreshComparison=!mobileMapView.isMobile()||mobileComparisonRefreshRequested;
