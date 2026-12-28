@@ -34,6 +34,16 @@
 #results .card-actions{flex-wrap:wrap}
 dialog[aria-label="담은 주유소 가격 비교"]{max-width:min(92vw,640px);max-height:80dvh;border:0;border-radius:16px;overflow:auto}
 dialog[aria-label="담은 주유소 가격 비교"] button{min-height:44px;padding:8px 16px}
+</style><style>
+.fuel-region:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px;grid-column:1/-1}
+.fuel-region select,#fuel-filter-query{min-width:0;box-sizing:border-box;width:100%;font-size:16px;min-height:44px;color:#163f36;border:1px solid #c8d8d2;background:white;border-radius:10px;padding:6px}
+#fuel-filter-query{grid-column:1/-1}
+#fuel-conditions:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1;min-width:0}
+#fuel-conditions button{font:inherit;font-size:14px;max-width:100%;overflow-wrap:anywhere;min-height:40px;border:1px solid #afc9c4;background:#edfaf5;color:#15473e;border-radius:18px;padding:5px 10px}
+.fuel-query-actions{display:flex;gap:8px;grid-column:1/-1;position:sticky;bottom:0;padding:8px 0 max(8px,env(safe-area-inset-bottom));background:white;z-index:2}
+.fuel-query-actions button{flex:1;font:inherit;font-size:14px;min-height:44px;border:1px solid #c8d8d2;border-radius:10px;background:white;color:#163f36}
+#apply-filter-conditions{background:#004a43;color:white}
+@media(max-width:1000px){#extra-filters .filter-popover-head>strong{display:none}#extra-filters{max-height:78dvh;overflow:auto;overscroll-behavior:contain}}
 </style></head>
 <body>
   <div class="hannun-startup" id="hannunStartup" role="status" aria-live="polite" aria-label="주유한눈 시작 화면"><div class="hannun-startup__card"><span class="hannun-startup__mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="m6 13 14-7 14 7-14 7Z"/><path d="m6 20 14 7 14-7M6 27l14 7 14-7"/></svg></span><strong>주유한눈</strong><p>서비스를 준비하고 있어요</p><span class="hannun-startup__track" aria-hidden="true"><i></i></span></div></div><script>(()=>{const e=document.getElementById('hannunStartup'),s=performance.now();let d=false;const r=()=>[...document.querySelectorAll('link[data-hannun-style]')].every(l=>l.rel==='stylesheet'&&l.sheet);const f=(force=false)=>{if(d)return;if(!force&&!r()){setTimeout(f,50);return}d=true;setTimeout(()=>{e.classList.add('is-ready');setTimeout(()=>e.remove(),320)},Math.max(0,360-(performance.now()-s)))};if(document.readyState==='complete')f();else addEventListener('load',()=>f(),{once:true});setTimeout(()=>f(true),8000)})();</script>
@@ -64,6 +74,12 @@ dialog[aria-label="담은 주유소 가격 비교"] button{min-height:44px;paddi
         <div class="filter-line"><button id="toggle-filters" class="filter-button" aria-expanded="false" aria-controls="extra-filters"><span class="icon" data-icon="sliders"></span>필터<span id="price-level-indicator" class="price-level-indicator" aria-hidden="true" hidden></span></button></div>
         <button type="button" id="mobile-search-toggle" class="mobile-search-toggle" aria-expanded="false" aria-controls="search-form" aria-label="검색 열기" title="검색 열기"><span class="icon" data-icon="search"></span><span id="mobile-search-label">검색</span><span id="mobile-search-indicator" class="mobile-search-indicator" aria-hidden="true" hidden></span></button>
         <div id="extra-filters" class="extra-filters filter-popover" hidden>
+          <div class="fuel-region" id="fuel-region">
+            <select id="fuel-province" aria-label="시도"><option value="">전국</option></select>
+            <select id="fuel-district" aria-label="시군구"><option value="">전체 시군구</option></select>
+          </div>
+          <input type="search" id="fuel-filter-query" aria-label="주유소명 또는 주소" placeholder="주유소명 또는 주소">
+          <div id="fuel-conditions" role="group" aria-label="적용 조건" hidden></div>
           <div class="filter-popover-head"><strong>추가 필터</strong><span>선택하면 지도와 목록에 바로 적용됩니다.</span></div>
           <div class="price-level-filter" role="group" aria-label="가격 수준 복수 선택">
             <div class="price-level-filter-heading"><strong>가격 수준</strong><small>여러 개 선택 가능</small></div>
@@ -83,6 +99,10 @@ dialog[aria-label="담은 주유소 가격 비교"] button{min-height:44px;paddi
           </div>
           <label class="filter-option"><input id="self-only" type="checkbox"><span><strong>셀프 주유소만 보기</strong><small>셀프 주유가 가능한 주유소만 표시합니다.</small></span></label>
           <label class="filter-option"><input id="fresh-only" type="checkbox"><span><strong>최신 가격만 보기</strong><small>현재 가격 비교에 사용할 수 있는 최신 자료만 표시합니다.</small></span></label>
+          <div class="fuel-query-actions">
+            <button type="button" id="clear-filter-conditions">조건 초기화</button>
+            <button type="button" id="apply-filter-conditions">조회</button>
+          </div>
         </div>
       </div>
       <section id="route-panel" class="route-panel" aria-labelledby="route-heading" hidden>
