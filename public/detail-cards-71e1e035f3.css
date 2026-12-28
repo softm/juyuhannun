@@ -1,0 +1,57 @@
+/* Opt-in. Keep positioning, tab visibility, scrolling and actions with the host. */
+[data-hn-card] {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  margin-block: 12px;
+  padding: 14px;
+  border: 1px solid #d8e6e1;
+  border-radius: 16px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+[data-hn-card="inset"] {
+  margin-inline: 12px;
+}
+[data-hn-card] > :is(h3,h4):first-child {
+  margin: 0 0 12px;
+  color: var(--hn-detail-ink, #21483e);
+  font-size: 16px;
+  line-height: 1.4;
+}
+[data-hn-badges] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+[data-hn-badge], [data-hn-badges] > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  height: auto;
+  padding: 5px 9px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 700;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+[data-hn-badge="info"] {
+  color: var(--hn-detail-ink, #21483e);
+  background: var(--hn-detail-tint, #edf6f2);
+}
+[data-hn-badge="caution"] {
+  color: #884009;
+  background: #fff1dc;
+}
+[data-hn-card] :is(dd, dt, p, a) { min-inline-size: 0; overflow-wrap: anywhere; }
+@media (max-width: 360px) {
+  [data-hn-card] { padding: 10px; }
+  [data-hn-card="inset"] { margin-inline: 8px; }
+}
