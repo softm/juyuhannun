@@ -13,7 +13,7 @@ import {createMapLoadingController} from '../shared/map-loading.js';
 import {beginActionProgress} from '../shared/action-progress.js';
 import {mountBottomAd,mountStationDetailAd,mountStationListAds,setAdsSuppressed} from './adfit.js';
 import {loadStationData,loadStaticJSON,mergeStationData,reselectStationPrices} from './data-loader.js';
-import {matchesBrand,FUEL_TYPES,BRANDS,escapeHTML as esc,money,finite,distanceMeters,getFuelPrice,freshness,formatTime,filterStations,searchStations,summarizeVisiblePrices,priceBandsForStations,filterPriceLevelRows,hasMapCoordinates,stationNavigationURL} from './core.js';
+import {normalizeSearchText,matchesBrand,FUEL_TYPES,BRANDS,escapeHTML as esc,money,finite,distanceMeters,getFuelPrice,freshness,formatTime,filterStations,searchStations,summarizeVisiblePrices,priceBandsForStations,filterPriceLevelRows,hasMapCoordinates,stationNavigationURL} from './core.js';
 import {createRouteModeController,selectRouteDisplayRows} from './route-mode.js';
 import {createRouteSimulationController} from './route-simulation.js';
 import {addressSearchPresentation} from './address-search.js';
@@ -74,11 +74,16 @@ const sharedMap=(()=>{
 const provinceField=$('fuel-province'),districtField=$('fuel-district');
 let regionRows,province='',district='';
 const regions=new WeakMap();
+const provinceKeys=new Set('서울 부산 대구 인천 광주 대전 울산 세종 경기 강원 충북 충남 전북 전남 경북 경남 제주'.split(' '));
+function fuelProvince(first){
+ const key=normalizeSearchText(first).replace(/^(제주)도$/,'$1');
+ return provinceKeys.has(key)?key:'';
+}
 function regionOf(row){
  if(!regions.has(row)){
   const address=(row.roadAddress||row.address||'').trim();
   const first=address.split(/\s+/)[0];
-  regions.set(row,{province:/^[가-힣]+(?:시|도)$/.test(first)?first:'',district:districtName(address)});
+  regions.set(row,{province:fuelProvince(first),district:districtName(address)});
  }
  return regions.get(row);
 }
@@ -88,7 +93,7 @@ function syncFuelRegion(){
   const initial=!regionRows;
   regionRows=state.all;
   provinceField.replaceChildren(...choices(regionRows.map(s=>regionOf(s).province),'전국'));
-  if(initial&&sharedMap){province=params.get('province')||'';district=params.get('district')||''}
+  if(initial&&sharedMap){province=fuelProvince(params.get('province')||'');district=params.get('district')||''}
  }
  provinceField.value=province;province=provinceField.value;
  if(!province)provinceField.value='';
@@ -97,6 +102,35 @@ function syncFuelRegion(){
  districtField.value=district;district=districtField.value;
  if(!district)districtField.value='';
  districtField.disabled=!local.length;
+}
+function syncFuelConditions(){
+ const chips=$('fuel-conditions'),trigger=$('toggle-filters'),count=$('price-level-indicator');
+ const items=[];
+ if(state.view==='nearby'&&!state.driving.active){
+  if(province)items.push([province,()=>{province=district='';syncFuelRegion()}]);
+  if(district)items.push([district,()=>{district='';syncFuelRegion()}]);
+ }
+ if(state.query.trim())items.push([state.query.trim(),()=>{
+  ++state.searchGeneration;$('search-candidates').hidden=true;
+  state.query=$('query').value=$('fuel-filter-query').value='';syncMobileSearchIndicator();
+ }]);
+ for(const k of state.brand)items.push([BRANDS[k],()=>{state.brand=state.brand.filter(v=>v!==k);syncBrands()}]);
+ for(const k of state.priceLevels)items.push([{low:'저렴',mid:'보통',high:'비쌈'}[k],()=>{
+  state.priceLevels=state.priceLevels.filter(v=>v!==k);syncPriceLevelButtons();
+ }]);
+ if(state.self)items.push(['셀프',()=>{state.self=$('self-only').checked=false}]);
+ if(state.freshOnly)items.push(['최신 가격',()=>{state.freshOnly=$('fresh-only').checked=false}]);
+ count.hidden=!items.length;count.textContent=items.length||'';
+ trigger.classList.toggle('has-price-level-filter',Boolean(items.length));
+ trigger.setAttribute('aria-label',items.length?'필터 열기, 적용 조건 '+items.length+'개':'필터 열기');
+ const key=JSON.stringify([state.view,state.driving.active,province,district,state.query,state.brand,state.priceLevels,state.self,state.freshOnly]);
+ if(chips.dataset.conditions===key)return;
+ chips.dataset.conditions=key;chips.hidden=!items.length;
+ chips.replaceChildren(...items.map(([label,remove])=>{
+  const b=document.createElement('button');b.type='button';b.textContent=label+' ×';b.setAttribute('aria-label',label+' 조건 해제');
+  b.onclick=()=>{remove();state.listLimit=60;renderFilteredStations();$('fuel-filter-query').focus({preventScroll:true})};
+  return b;
+ }));
 }
 function regionStations(){
  if(!province||state.view!=='nearby'||state.driving.active)return state.all;
@@ -461,6 +495,7 @@ function render(){
  syncRouteResultsToggle();
  const now=Date.now();refreshPriceSelection(now);
  if(state.all.length&&regionRows!==state.all)syncFuelRegion();
+ syncFuelConditions();
  $('fuel-region').hidden=state.view!=='nearby'||state.driving.active;
  const filterCenter=state.driving.active&&state.driving.point?state.driving.point:state.center;
  const filterBounds=state.driving.active?drivingSearchBounds(filterCenter):state.bounds;
@@ -786,10 +821,6 @@ function syncPriceLevelButtons(){
   button.textContent='가격수준'+(selected.length?' '+selected.length:'')+' ▾';
   button.setAttribute('aria-label','가격수준: '+(selected.length?selected.map(v=>labels[v]).join('·'):'전체'));
  });
- const indicator=$('price-level-indicator');
- if(indicator){indicator.hidden=!selected.length;indicator.textContent=selected.length||'';}
- $('toggle-filters').classList.toggle('has-price-level-filter',Boolean(selected.length));
- $('toggle-filters').setAttribute('aria-label',selected.length?'필터 열기, 선택된 가격 수준 '+selected.map(v=>labels[v]).join('·'):'필터 열기');
  const help=$('price-level-help');
  if(help)help.textContent=selected.length?'선택: '+selected.map(v=>labels[v]).join(' · ')+' · 지도와 목록에 함께 적용됩니다.':'선택하지 않으면 전체 주유소를 표시합니다.';
 }
@@ -847,7 +878,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&priceAnchor){const 
 window.addEventListener('resize',closePricePicker);
 $('fresh-only').addEventListener('change',()=>{state.freshOnly=$('fresh-only').checked;renderFilteredStations();});
 $('sort').addEventListener('change',()=>{state.sort=$('sort').value;render();});
-$('toggle-filters').addEventListener('click',()=>{const open=$('extra-filters').hidden;if(open)$('fuel-filter-query').value=state.query;$('extra-filters').hidden=!open;$('toggle-filters').setAttribute('aria-expanded',String(open));if(open){setMobileSearchOpen(false,{focus:false});$('fuel-tabs').classList.remove('mobile-open');$('mobile-fuel-toggle').setAttribute('aria-expanded','false');}});
+$('toggle-filters').addEventListener('click',()=>{const open=$('extra-filters').hidden;if(open){$('fuel-filter-query').value=state.query;syncFuelConditions();}$('extra-filters').hidden=!open;$('toggle-filters').setAttribute('aria-expanded',String(open));if(open){setMobileSearchOpen(false,{focus:false});$('fuel-tabs').classList.remove('mobile-open');$('mobile-fuel-toggle').setAttribute('aria-expanded','false');}});
 $('route-origin-form').addEventListener('submit',event=>{event.preventDefault();searchRoutePoint('origin');});
 $('route-destination-form').addEventListener('submit',event=>{event.preventDefault();searchRoutePoint('destination');});
 $('route-origin-current').addEventListener('click',()=>useCurrentLocationForRoute({fresh:true}));

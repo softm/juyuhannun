@@ -38,6 +38,8 @@ dialog[aria-label="담은 주유소 가격 비교"] button{min-height:44px;paddi
 .fuel-region:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px;grid-column:1/-1}
 .fuel-region select,#fuel-filter-query{min-width:0;box-sizing:border-box;width:100%;font-size:16px;min-height:44px;color:#163f36;border:1px solid #c8d8d2;background:white;border-radius:10px;padding:6px}
 #fuel-filter-query{grid-column:1/-1}
+#fuel-conditions:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1;min-width:0}
+#fuel-conditions button{font:inherit;font-size:14px;max-width:100%;overflow-wrap:anywhere;min-height:40px;border:1px solid #afc9c4;background:#edfaf5;color:#15473e;border-radius:18px;padding:5px 10px}
 .fuel-query-actions{display:flex;gap:8px;grid-column:1/-1;position:sticky;bottom:0;padding:8px 0 max(8px,env(safe-area-inset-bottom));background:white;z-index:2}
 .fuel-query-actions button{flex:1;font:inherit;font-size:14px;min-height:44px;border:1px solid #c8d8d2;border-radius:10px;background:white;color:#163f36}
 #apply-filter-conditions{background:#004a43;color:white}
@@ -77,6 +79,7 @@ dialog[aria-label="담은 주유소 가격 비교"] button{min-height:44px;paddi
             <select id="fuel-district" aria-label="시군구"><option value="">전체 시군구</option></select>
           </div>
           <input type="search" id="fuel-filter-query" aria-label="주유소명 또는 주소" placeholder="주유소명 또는 주소">
+          <div id="fuel-conditions" role="group" aria-label="적용 조건" hidden></div>
           <div class="filter-popover-head"><strong>추가 필터</strong><span>선택하면 지도와 목록에 바로 적용됩니다.</span></div>
           <div class="price-level-filter" role="group" aria-label="가격 수준 복수 선택">
             <div class="price-level-filter-heading"><strong>가격 수준</strong><small>여러 개 선택 가능</small></div>
