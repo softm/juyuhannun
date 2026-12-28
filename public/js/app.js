@@ -714,7 +714,15 @@ function renderDetail(){
  const priceBasis=selectedPrice?(['daily_current_file','daily_price_file'].includes(selectedPrice.priceTimeStatus)?`오피넷 일일 판매가격 ${selectedPrice.sourceDate||'기준일 미확인'} · 개별 보고시각 미제공`:formatTime(selectedPrice.priceUpdatedAt)):'가격 미제공';
  const routeMeta=routeRow?`<dt>경로 진행</dt><dd>출발지에서 약 ${(routeRow.progressMeters/1000).toFixed(1)} km 지점</dd><dt>실제 우회</dt><dd>${routeRow.detour?.verified?`+${(routeRow.detour.distanceMeters/1000).toFixed(1)} km · +${Math.ceil(routeRow.detour.durationSeconds/60)}분${routeRow.detour.tollWon?` · 통행료 차이 ${money(routeRow.detour.tollWon)}원`:''}`:'미검증 · 우회 수치 표시 안 함'}</dd>`:'';
  const navigationAction=routeNavigation?`<button type="button" class="focus-route-button" data-action="route-nav" data-id="${esc(station.id)}">${icon('route')}경유 길안내</button>`:`<a class="focus-route-button" href="${nav}" target="_blank" rel="noopener noreferrer">${icon('route')}길안내</a>`;
- $('detail-content').innerHTML=`<div class="station-focus-detail">
+ const content=$('detail-content');
+ const same=$('detail-dialog').open && content.dataset.stationId===String(station.id);
+ const previousTop=same?content.scrollTop:0;
+ const detailTab=same && content.querySelector('[data-detail-tab="detail"][aria-selected="true"]');
+ const active=same && content.contains(document.activeElement)?document.activeElement:null;
+ const key=el=>[el.dataset.detailTab,el.dataset.action,el.className,el.getAttribute('href')].join('|');
+ const focusKey=active && key(active);
+ content.dataset.stationId=station.id;
+ content.innerHTML=`<div class="station-focus-detail">
    <p class="focus-breadcrumb">${esc(stationRegion(station))} <span>·</span> 주유소 <span>·</span> ${esc(brand)}</p>
    <div class="detail-title-row"><h2>${esc(station.name)}</h2><button type="button" class="detail-favorite" data-action="save" data-id="${esc(station.id)}" aria-label="${esc(station.name)} ${state.favorites.has(station.id)?'찜 해제':'찜하기'}" title="${state.favorites.has(station.id)?'찜 해제':'찜하기'}" aria-pressed="${state.favorites.has(station.id)}">${icon('heart')}</button></div>
    <div data-hn-badges>
@@ -754,6 +762,9 @@ function renderDetail(){
    $('detail-content').querySelectorAll('[data-detail-tab]').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-selected',String(active));});
    $('detail-content').querySelectorAll('[data-detail-panel]').forEach(panel=>panel.hidden=panel.dataset.detailPanel!==tab);
  }));
+ if(detailTab)content.querySelector('[data-detail-tab="detail"]').click();
+ if(focusKey)[...content.querySelectorAll('button,a[href]')].find(el=>key(el)===focusKey)?.focus({preventScroll:true});
+ content.scrollTop=previousTop;
 }
 async function shareStation(id){const st=state.all.find(s=>s.id===id);if(!st)return;const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('station',id);url.searchParams.set('fuel',state.fuel);if(hasMapCoordinates(st)){url.searchParams.set('slat',String(st.lat));url.searchParams.set('slng',String(st.lng));}openLinkActions(document,{title:`${st.name} | 주유한눈`,url:url.href});}
 async function search(query,target='search-candidates',onPick){const ticket=++state.searchGeneration,box=$(target),text=query.trim();box.setAttribute('role','listbox');if(!box.hasAttribute('aria-label'))box.setAttribute('aria-label','장소 및 주소 검색 결과');if(!text){box.hidden=false;box.innerHTML='<p>장소명, 도로명 또는 지번을 입력해 주세요.</p>';return;}box.hidden=false;box.innerHTML='<p>장소와 주소를 찾고 있습니다…</p>';try{if(!state.mapReady)throw new Error('지도가 준비되면 목적지를 찾을 수 있습니다.');const results=await map.searchLocation(text);if(ticket!==state.searchGeneration)return;if(!results.length){box.innerHTML='<p>검색 결과가 없습니다. 장소명이나 주소를 다시 확인해 주세요.</p>';return;}box.innerHTML='';results.slice(0,6).forEach(item=>{const presentation=addressSearchPresentation(item),secondary=presentation.secondary?(presentation.kind==='장소'?presentation.secondary:`지번 ${presentation.secondary}`):'',b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.setAttribute('aria-selected','false');b.setAttribute('aria-label',[presentation.kind,presentation.primary,secondary].filter(Boolean).join(' · '));b.innerHTML=`<strong><span class="search-address-kind">${esc(presentation.kind)}</span><span>${esc(presentation.primary)}</span></strong>${secondary?`<small>${esc(secondary)}</small>`:''}`;b.addEventListener('click',()=>{box.hidden=true;onPick(item);});box.appendChild(b);});}catch(error){if(ticket===state.searchGeneration&&error?.name!=='AbortError')box.innerHTML=`<p>${esc(error.message||'장소 또는 주소 검색을 이용할 수 없습니다.')}</p>`;}}
