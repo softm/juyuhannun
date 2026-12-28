@@ -43,11 +43,14 @@ test('mobile location search results stay above filters and view tabs', () => {
   assert.match(css, /max-height:min\(52dvh,420px\);overflow-y:auto;overscroll-behavior:contain/);
 });
 
-test('mobile view tabs stay on top and regional search opens below its toolbar button', () => {
+test('mobile view tabs stay on top and both entry points use the region-first sheet', () => {
+  assert.match(html, /id="extra-filters"[\s\S]*id="fuel-province"[\s\S]*id="fuel-district"[\s\S]*id="fuel-filter-query"[\s\S]*id="apply-filter-conditions"/);
+  assert.ok(app.includes("$('fuel-filter-query').focus()"));
+  assert.ok(app.includes("$('toggle-filters').click()"));
   assert.match(css, /Mobile hierarchy: view switching first/);
   assert.match(css, /nav\.view-tabs\{\s*top:calc\(10px \+ env\(safe-area-inset-top,0px\)\);z-index:187/);
   assert.match(css, /sidebar>\.search-block\{\s*position:fixed!important;top:calc\(66px \+ env\(safe-area-inset-top,0px\)\);z-index:186/);
-  assert.match(html, /id="mobile-search-toggle"[^>]+aria-controls="search-form"[^>]+aria-label="검색 열기"/);
+  assert.match(html, /id="mobile-search-toggle"[^>]+aria-controls="extra-filters"[^>]+aria-label="검색 열기"/);
   assert.match(css, /mobile-map-search-open[\s\S]*\.search-block \.search-box\{display:flex!important\}/);
   assert.match(css, /#search-candidates:not\(\[hidden\]\)\{display:block!important;top:104px\}/);
   assert.match(css, /sidebar>\.route-panel\{top:calc\(114px \+ env\(safe-area-inset-top,0px\)\)\}/);
