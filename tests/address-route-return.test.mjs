@@ -98,7 +98,7 @@ test('route planner keeps the input flow compact and the primary action always r
   assert.match(mobileCss, /route-results-ready\.mobile-map-browse \.mobile-focus-dock \.route-mode-exit\{display:flex!important/);
 });
 
-test('route detail closes to the map and exposes a dedicated route-results dock button', () => {
+test('route detail returns to its originating sheet and retains the route-results dock button', () => {
   for (const id of ['focus-dock-list-icon', 'focus-dock-list-label', 'focus-list-count']) {
     assert.match(html, new RegExp(`id="${id}"`));
   }
@@ -106,8 +106,8 @@ test('route detail closes to the map and exposes a dedicated route-results dock 
   assert.match(app, /glyph\.innerHTML=icon\(route\?'route':'list'\)/);
   assert.match(app, /가는 길 주유소 목록으로 돌아가기/);
   assert.match(app, /mobileMapView\.openListSheet\(\)/);
-  assert.match(mobileView, /detailReturnMode=listModes\.has\(mode\)\?'map-browse'/);
-  assert.match(mobileView, /setMode\(detailReturnMode\|\|'map-browse'\)/);
+  assert.match(mobileView, /detailReturnMode=listModes\.has\(mode\)\?mode:mode==='map-collapsed'/);
+  assert.match(mobileView, /returnFromDetail\(\)[\s\S]*results\.scrollTop=top/);
   assert.match(mobileCss, /#focus-dock-list\.route-result-return/);
   assert.match(mobileCss, /juyu-bottom-ad-active\.mobile-map-browse \.mobile-focus-dock\{bottom:calc\(12px \+ var\(--juyu-bottom-ad-space/);
   assert.match(mobileCss, /juyu-bottom-ad-active\.mobile-list-sheet \.workspace>\.sidebar\{bottom:var\(--juyu-bottom-ad-space/);

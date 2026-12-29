@@ -67,6 +67,22 @@ export function setupMobileMapView({
   let suppressListHandleClick = false;
   let listSnap = 'medium';
   let detailReturnMode = 'map-browse';
+  let returnListTop=0;
+  function returnFromDetail(){
+    const next=detailReturnMode;
+    detailReturnMode='map-browse';
+    hideDetail();
+    if(listModes.has(next)){
+      armHistory();
+      setMode(next);
+      const top=returnListTop;
+      results.scrollTop=top;
+      afterLayout(()=>{if(mode===next)results.scrollTop=top;});
+    }else{
+      disarmHistoryInPlace();
+      setMode(next);
+    }
+  }
   let driving = false;
 
   function cancelRestore(){revision++;if(restoreFrame)cancelAnimationFrame(restoreFrame);restoreFrame=0;}
@@ -150,9 +166,14 @@ export function setupMobileMapView({
 
   function enterDetail({expanded=false}={}){
     if(destroyed||!media.matches)return false;
-    snapshot();armHistory();detailReturnMode=listModes.has(mode)?'map-browse':mode==='map-collapsed'?'map-collapsed':'map-browse';showDetail();setMode(expanded?'expanded-tools':'focus-detail');return true;
+    snapshot();armHistory();
+    if(!detailModes.has(mode)){
+      detailReturnMode=listModes.has(mode)?mode:mode==='map-collapsed'?'map-collapsed':'map-browse';
+      if(listModes.has(mode))returnListTop=results.scrollTop;
+    }
+    showDetail();setMode(expanded?'expanded-tools':'focus-detail');return true;
   }
-  function closeDetail(){if(destroyed)return;if(!media.matches){hideDetail();return;}hideDetail();disarmHistoryInPlace();setMode(detailReturnMode||'map-browse');}
+  function closeDetail(){if(destroyed)return;if(!media.matches){hideDetail();return;}returnFromDetail();}
   function clearLiveDetailHeight(){
     if(!detailDialog)return;
     detailDialog.style.removeProperty('--sheet-live-height');
@@ -296,7 +317,7 @@ export function setupMobileMapView({
   function exit({restoreFocus=true,skipHistory=false}={}){if(destroyed)return;if(skipHistory)disarmHistoryInPlace();if(!media.matches)return;hideDetail();sidebar.style.removeProperty('--list-drag-y');sidebar.style.removeProperty('--list-live-height');setMode('map-browse');if(restoreFocus&&focusDockList?.isConnected)focusDockList.focus({preventScroll:true});}
   function afterLayout(callback){if(typeof callback!=='function')return;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!destroyed)callback();}));}
   function onKeyDown(event){if(event.defaultPrevented||!media.matches||event.key!=='Escape')return;if(document.querySelector('dialog[open]:not(#detail-dialog)'))return;if(mode==='expanded-tools'){event.preventDefault();setDetailMode('focus-detail');return;}if(detailModes.has(mode)){event.preventDefault();closeDetail();return;}if(mode==='list-sheet-expanded'){event.preventDefault();setListSnap('medium');return;}if(mode==='list-sheet'){event.preventDefault();handleListBack();return;}if(mode==='map-browse'){event.preventDefault();setMode('map-collapsed');return;}if(mode==='map-collapsed'){event.preventDefault();setMode('map-browse');}}
-  function onPopState(){if(!historyArmed)return;historyArmed=false;if(detailModes.has(mode)){hideDetail();setMode(detailReturnMode||'map-browse');}else if(listModes.has(mode)&&onListBack({mode})!==true)setMode('map-browse');}
+  function onPopState(){if(!historyArmed)return;historyArmed=false;if(detailModes.has(mode)){returnFromDetail();}else if(listModes.has(mode)&&onListBack({mode})!==true)setMode('map-browse');}
   function onMediaChange(){if(media.matches){startMobileExpanded();return;}disarmHistoryInPlace();hideDetail();body.classList.remove('mobile-map-mode','mobile-map-focus','mobile-map-expanded','mobile-map-browse','mobile-map-collapsed','mobile-list-sheet','mobile-list-expanded');sidebar.inert=false;sidebar.removeAttribute('data-map-overlay');sidebar.style.removeProperty('--list-drag-y');sidebar.style.removeProperty('--list-live-height');mode='default';requestResize();syncButtons();}
 
   const onWindowPointerUp=e=>finishHandleDrag(e);
@@ -327,5 +348,5 @@ export function setupMobileMapView({
   media.addEventListener('change',onMediaChange);
   if(media.matches)startMobileExpanded();else syncButtons();
 
-  return {startMobileExpanded,enterDriving,leaveDriving,enterDetail,closeDetail,toggleDetailExpanded,openListSheet,closeListSheet,toggleMapChrome,exit,afterLayout,isActive:()=>focusModes.has(mode),isDetailOpen:()=>detailModes.has(mode),isMobile:()=>media.matches,getMode:()=>mode,destroy(){if(destroyed)return;disarmHistoryInPlace();hideDetail();body.classList.remove('mobile-map-mode','mobile-map-focus','mobile-map-expanded','mobile-map-browse','mobile-map-collapsed','mobile-list-sheet','mobile-list-expanded');sidebar.removeAttribute('data-map-overlay');destroyed=true;toggleButton.removeEventListener('click',toggleMapChrome);listButton.removeEventListener('click',toggleList);detailExpandButton?.removeEventListener('click',toggleDetailExpanded);detailHandle?.removeEventListener('click',onHandleClick);detailHandle?.removeEventListener('pointerdown',onHandlePointerDown);window.removeEventListener('pointermove',onHandlePointerMove);window.removeEventListener('pointerup',onWindowPointerUp);window.removeEventListener('pointercancel',onWindowPointerCancel);listSheetHandle?.removeEventListener('click',onListHandleClick);listSheetHandle?.removeEventListener('pointerdown',onListPointerDown);listSheetCollapseButton?.removeEventListener('click',handleListBack);window.removeEventListener('pointermove',onListWindowPointerMove);window.removeEventListener('pointerup',onListWindowPointerUp);window.removeEventListener('pointercancel',onListWindowPointerCancel);listSheetClose?.removeEventListener('click',handleListBack);document.removeEventListener('keydown',onKeyDown);window.removeEventListener('popstate',onPopState);media.removeEventListener('change',onMediaChange);}};
+  return {readingList:()=>listModes.has(detailReturnMode)&&detailModes.has(mode),startMobileExpanded,enterDriving,leaveDriving,enterDetail,closeDetail,toggleDetailExpanded,openListSheet,closeListSheet,toggleMapChrome,exit,afterLayout,isActive:()=>focusModes.has(mode),isDetailOpen:()=>detailModes.has(mode),isMobile:()=>media.matches,getMode:()=>mode,destroy(){if(destroyed)return;disarmHistoryInPlace();hideDetail();body.classList.remove('mobile-map-mode','mobile-map-focus','mobile-map-expanded','mobile-map-browse','mobile-map-collapsed','mobile-list-sheet','mobile-list-expanded');sidebar.removeAttribute('data-map-overlay');destroyed=true;toggleButton.removeEventListener('click',toggleMapChrome);listButton.removeEventListener('click',toggleList);detailExpandButton?.removeEventListener('click',toggleDetailExpanded);detailHandle?.removeEventListener('click',onHandleClick);detailHandle?.removeEventListener('pointerdown',onHandlePointerDown);window.removeEventListener('pointermove',onHandlePointerMove);window.removeEventListener('pointerup',onWindowPointerUp);window.removeEventListener('pointercancel',onWindowPointerCancel);listSheetHandle?.removeEventListener('click',onListHandleClick);listSheetHandle?.removeEventListener('pointerdown',onListPointerDown);listSheetCollapseButton?.removeEventListener('click',handleListBack);window.removeEventListener('pointermove',onListWindowPointerMove);window.removeEventListener('pointerup',onListWindowPointerUp);window.removeEventListener('pointercancel',onListWindowPointerCancel);listSheetClose?.removeEventListener('click',handleListBack);document.removeEventListener('keydown',onKeyDown);window.removeEventListener('popstate',onPopState);media.removeEventListener('change',onMediaChange);}};
 }

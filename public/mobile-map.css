@@ -801,7 +801,7 @@ body.route-mode.route-results-ready .map-secondary-actions .route-results-toggle
  body.mobile-map-browse .map-secondary-actions,
  body.mobile-map-expanded .map-secondary-actions{top:calc(120px + env(safe-area-inset-top,0px))}
  body.mobile-map-browse .mobile-map-toggle,
- body.mobile-map-expanded .mobile-map-toggle{top:calc(174px + env(safe-area-inset-top,0px))}
+ body.mobile-map-expanded .mobile-map-toggle{top:calc(282px + env(safe-area-inset-top,0px))}
  body.route-mode.route-planner-open.mobile-map-browse .workspace>.sidebar>.route-panel,
  body.route-mode.route-planner-open.mobile-map-expanded .workspace>.sidebar>.route-panel{top:calc(114px + env(safe-area-inset-top,0px))}
 }
@@ -979,3 +979,10 @@ body.driving-mode .focus-rescan{display:none!important}
 #more-dialog .more-menu #more-info{margin-top:8px}
 #more-dialog #more-recent-clear b{color:#a53524}
 
+
+/* Keep the collapse control outside the driving tools in a short viewport. */
+@media(max-width:1000px){
+ body.mobile-map-browse #mobile-map-toggle,body.mobile-map-expanded #mobile-map-toggle{
+   top:calc(120px + env(safe-area-inset-top,0px));right:calc(74px + env(safe-area-inset-right,0px))
+ }
+}
