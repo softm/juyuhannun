@@ -1,3 +1,5 @@
+// softm/hannun-map-web 0.4.62 @ e0ef4a35c5f78ffdf63eef01f3cce5b4eb6e7cbc src/marker-ranks.mjs
+import {visibleMarkerRanks} from './marker-ranks-0f26dc532e.mjs';
 // softm/hannun-map-web 0.4.61 @ 545fb80fd24ac54a7698a2135a8e769a04dae7b0 src/marker-picker.mjs
 import {createMarkerPicker} from './marker-picker-d0ece59a72.mjs';
 import { APP_CONFIG } from '../config.js';
@@ -179,7 +181,7 @@ function markerTopPriceRanks(stations, fuel, now = Date.now(), limit = 5) {
     rows.push({ id:String(station.id), price });
   }
   rows.sort((a,b)=>a.price-b.price || a.id.localeCompare(b.id));
-  return new Map(rows.slice(0, Math.max(0, limit)).map((row,index)=>[row.id,index+1]));
+  return visibleMarkerRanks(rows.slice(0, Math.max(0, limit)),row=>row.id);
 }
 
 function markerTone(info, stale, bands) {
@@ -719,7 +721,7 @@ export class MapController {
     this._selectedId = selectedId == null ? null : String(selectedId);
     this._fuel = fuel;
     const now = Date.now();
-    if(refreshComparison){this._priceBands = priceBands ?? priceBandsForStations(this._stations, this._fuel, now);this._priceRanks = markerTopPriceRanks(this._stations, this._fuel, now, 5);}
+    if(refreshComparison){this._priceBands = priceBands ?? priceBandsForStations(this._stations, this._fuel, now);}
     else if(fuelChanged){this._priceBands=null;this._priceRanks=new Map();}
     // Keep marker colors fixed to the unfiltered price distribution on every toggle.
     if(priceBands)this._priceBands=priceBands;
@@ -752,6 +754,9 @@ export class MapController {
       if (this._driveSpeed < 2.5) return true;
       return forwardCandidate({vehicle:this._drivePoint,station:pointFor(row),heading:this._driveHeading,tolerance:85}) !== false;
     });
+    // Recompute after bounds and driving-direction filters even when the
+    // mobile comparison palette is deliberately retained.
+    this._priceRanks = markerTopPriceRanks(rows, this._fuel, Date.now(), 5);
     const ids = new Set(rows.map(row => String(row.id)));
     const scale = markerScale(this.map.getZoom());
     this.canvas.classList.toggle('dense-markers', scale === 'dot' && rows.length > markerDensityLimit(this.canvas.clientWidth, this.canvas.clientHeight));

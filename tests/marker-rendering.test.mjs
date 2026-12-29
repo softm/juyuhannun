@@ -259,15 +259,16 @@ test('driving mode keeps station markers upright while the map rotates',()=>{
   assert.match(mapSource,/\.map-surface\.heading-up \.station-marker\.is-selected\{transform-origin:48px 78px\}/);
 });
 
-test('mobile viewport marker updates preserve price ranks until an explicit comparison refresh',()=>{
+test('mobile viewport refreshes rank effects without waiting for a comparison refresh',()=>{
   const h=harness(),c=h.controller,fresh=new Date().toISOString();
   const first=[1500,1510,1520,1530,1540,1550].map((price,index)=>row(`first-${index}`,{prices:{B027:{price,priceUpdatedAt:fresh,fetchedAt:fresh}}}));
   c.setStations(first);h.flush();
   assert.deepEqual([...c._priceRanks.keys()],first.slice(0,5).map(item=>item.id));
   const moved=[1400,1410,1420,1430,1440,1450].map((price,index)=>row(`moved-${index}`,{prices:{B027:{price,priceUpdatedAt:fresh,fetchedAt:fresh}}}));
   c.setStations(moved,null,'B027',{refreshComparison:false});h.flush();
-  assert.deepEqual([...c._priceRanks.keys()],first.slice(0,5).map(item=>item.id));
-  assert.doesNotMatch(c._markerState.get('moved-0').content,/lowest-price-badge/);
+  assert.deepEqual([...c._priceRanks.keys()],moved.slice(0,5).map(item=>item.id));
+  assert.match(c._markerState.get('moved-0').content,/lowest-price-badge rank-1/);
+  assert.equal(c._markers.has('first-0'),false);
   c.setStations(moved,null,'B027',{refreshComparison:true});h.flush();
   assert.deepEqual([...c._priceRanks.keys()],moved.slice(0,5).map(item=>item.id));
   assert.match(c._markerState.get('moved-0').content,/lowest-price-badge rank-1/);
@@ -304,4 +305,22 @@ test('stale prices are excluded from top-five rank badges',()=>{
   c.setStations(rows);h.flush();
   assert.doesNotMatch(c._markerState.get('stale-cheap').content,/lowest-price-badge/);
   assert.match(c._markerState.get('fresh').content,/lowest-price-badge rank-1/);
+});
+
+test('mobile rank effects follow viewport and price even with frozen comparison colors',()=>{
+ const h=harness(),c=h.controller;
+ const rows=Array.from({length:8},(_,i)=>row('r'+i,{lng:127+i/100,prices:{B027:{price:1600+i,priceUpdatedAt:new Date().toISOString(),fetchedAt:new Date().toISOString()}}}));
+ c.setStations(rows);h.flush();
+ assert.equal(c._markerState.get('r0').rank,1);
+ const bands=c._priceBands;
+ h.bounds({south:36,north:38,west:127.03,east:128});c._scheduleMarkers();h.flush();
+ assert.equal(c._markerState.get('r3').rank,1);
+ assert.equal(c._markerState.get('r7').rank,5);
+ rows[7].prices.B027.price=1500;
+ c.setStations(rows,null,'B027',{refreshComparison:false});h.flush();
+ assert.equal(c._markerState.get('r7').rank,1);
+ assert.equal(c._markerState.get('r3').rank,2);
+ assert.equal(c._priceBands,bands);
+ c.setStations([],null,'B027',{refreshComparison:false});h.flush();
+ assert.equal(c._priceRanks.size,0);
 });
