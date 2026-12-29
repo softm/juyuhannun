@@ -209,6 +209,8 @@ function installMarkerStyles() {
     '.map-provider-notice{position:absolute;left:12px;bottom:48px;z-index:1000;max-width:min(310px,calc(100% - 70px));padding:9px 12px;border:1px solid #d8e0dc;border-radius:10px;background:rgba(255,255,255,.97);color:#405449;font-size:12px;line-height:1.45;box-shadow:0 3px 12px #12251a12;pointer-events:none}',
     '.map-provider-notice[hidden]{display:none}',
     '.price-marker-shell{background:none!important;border:0!important}',
+    '.map-surface[data-fuel-pending] .station-marker{display:none!important}',
+    '.map-surface[data-fuel-pending]::after{content:"유종별 가격 갱신 중";position:absolute;z-index:9999;left:50%;top:42%;transform:translate(-50%,-50%);padding:7px 12px;background:#fff;color:#15472f;border-radius:14px;box-shadow:0 1px 5px #0002;pointer-events:none;font-size:13px;white-space:nowrap}',
     '.station-marker{position:relative;width:72px;height:64px;pointer-events:none}',
     '.map-surface.heading-up .station-marker{transform:rotate(var(--map-bearing,0deg));transform-origin:36px 51px;transition:transform .22s linear}',
     '.map-surface.heading-up .station-marker.is-selected{transform-origin:48px 78px}',
@@ -719,6 +721,8 @@ export class MapController {
     const fuelChanged=this._fuel!==fuel;
     this._stations = Array.isArray(stations) ? stations : [];
     this._selectedId = selectedId == null ? null : String(selectedId);
+    // One SDK batch can span multiple frames. Never show mixed fuel prices.
+    if(fuelChanged&&this.canvas&&this.ready&&this.map)this.canvas.dataset.fuelPending=fuel;
     this._fuel = fuel;
     const now = Date.now();
     if(refreshComparison){this._priceBands = priceBands ?? priceBandsForStations(this._stations, this._fuel, now);}
@@ -773,6 +777,7 @@ export class MapController {
         else if (rowIndex < rows.length) { if (this._upsertMarker(rows[rowIndex++], now)) count++; }
         else {
           this._markerFrame = null;
+          delete this.canvas.dataset.fuelPending;
           this._layoutLabels();
           return;
         }
