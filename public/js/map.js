@@ -377,7 +377,7 @@ export class MapController {
     this._intentHandler = event => {
       if (event.target.closest?.('[data-station-id]')) return;
       this._navigationRevision++;
-      this._userIntent = true;
+      this._focusOnly = false; this._userIntent = true;
       this._suppressUntil = 0;
       clearTimeout(this._centerTimer);
     };
@@ -497,7 +497,7 @@ export class MapController {
       scrollWheel: true, pinchZoom: true, draggable: true
     });
     const listen = (name, callback) => this._listeners.push(maps.Event.addListener(this.map, name, callback));
-    listen('dragstart', () => { this._navigationRevision++; this._userIntent = true; this._suppressUntil = 0; clearTimeout(this._centerTimer); });
+    listen('dragstart', () => { this._navigationRevision++; this._focusOnly = false; this._userIntent = true; this._suppressUntil = 0; clearTimeout(this._centerTimer); });
     listen('zoom_changed', () => {
       this._updateMarkerScale();
       if (this._driveWatchId != null && this._userIntent && Date.now() >= this._suppressUntil) {
@@ -543,7 +543,7 @@ export class MapController {
           this._state('tile-error', '지도 타일을 불러오지 못했습니다. 가격 목록은 계속 사용할 수 있습니다.');
         }
       });
-      this.map.on('dragstart', () => { this._navigationRevision++; this._userIntent = true; this._suppressUntil = 0; clearTimeout(this._centerTimer); });
+      this.map.on('dragstart', () => { this._navigationRevision++; this._focusOnly = false; this._userIntent = true; this._suppressUntil = 0; clearTimeout(this._centerTimer); });
       this.map.on('zoom', () => {
         this._updateMarkerScale();
         if (this._driveWatchId != null && this._userIntent && Date.now() >= this._suppressUntil) {
@@ -606,9 +606,10 @@ export class MapController {
       const center = this.getCenter(), bounds = this.getBounds(), zoom = this.map.getZoom();
       if (!bounds) return;
       const signature = [center.lat,center.lng,zoom,bounds.south,bounds.north,bounds.west,bounds.east].map(n=>Number(n).toFixed(6)).join(',');
-      if (signature === this._lastViewport) return;
+      // Marker/list selection can pan the camera but does not define a new search.
+      if (this._focusOnly || signature === this._lastViewport) return;
       this._lastViewport = signature;
-      // Bounds changes include pure zoom, programmatic focus and container resizing.
+      // A real pan, explicit center or zoom releases the selection lock.
       this.onViewportChange({ center, bounds, zoom });
     }, 120);
   }
@@ -628,6 +629,7 @@ export class MapController {
   }
 
   setCenter(point) {
+    this._focusOnly = false;
     if (!validPoint(point)) throw new Error('지도 좌표가 올바르지 않습니다.');
     this._navigationRevision++;
     this._center = { ...point };
@@ -640,6 +642,7 @@ export class MapController {
   }
 
   setZoom(zoom) {
+    this._focusOnly = false;
     if (!this.map || this._destroyed) return null;
     const min = this.provider === 'naver' ? 7 : 5, max = 19;
     const next = Math.max(min, Math.min(max, Number(zoom)));
@@ -658,6 +661,7 @@ export class MapController {
   }
 
   zoomBy(delta = 1) {
+    this._focusOnly = false;
     if (!this.map || this._destroyed) return null;
     const current = Number(this.map.getZoom());
     if (!Number.isFinite(current)) return null;
@@ -920,6 +924,7 @@ export class MapController {
     const point = pointFor(station);
     if (!point) throw new Error('이 주유소의 위치를 확인할 수 없습니다.');
     this._navigationRevision++;
+    this._focusOnly = true;
     this._selectedId = String(station.id);
     this.setStations(this._stations, this._selectedId, this._fuel,{refreshComparison:false});
     let target = point;

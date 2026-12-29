@@ -271,7 +271,7 @@ test('scrolling the list selects the card crossing the focus line and activates 
 
 test('closing detail keeps the focused map session instead of restoring default layout', () => {
   assert.match(view, /hideDetail\(\);\s*setMode\('map-browse'\)/);
-  assert.match(view, /detailReturnMode=listModes\.has\(mode\)\?'map-browse'/);
+  assert.match(view, /detailReturnMode=listModes\.has\(mode\)\?mode:mode==='map-collapsed'/);
   assert.match(app, /focus-dock-list/);
   assert.match(app, /focus-rescan/);
 });
