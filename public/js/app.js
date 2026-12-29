@@ -139,7 +139,10 @@ function regionStations(){
 }
 function shareFuelMap(){
  const url=new URL(location.pathname,location.origin);
- const {lat,lng}=state.mapReady?map.getCenter():state.center;
+ // Showing a sheet or focusing a pin can pan the camera without changing the search.
+ // Use the same origin as filterStations so shared distance order survives this offset.
+ const nearby=state.view==='nearby'&&!state.driving.active;
+ const {lat,lng}=nearby||!state.mapReady?state.center:map.getCenter();
  for(const [key,value] of Object.entries({mapLat:lat,mapLng:lng,mapZoom:map.map?.getZoom()||14,fuel:state.fuel,self:+state.self,fresh:+state.freshOnly}))url.searchParams.set(key,String(value));
  if(province&&state.view==='nearby'&&!state.driving.active){
   url.searchParams.set('province',province);
