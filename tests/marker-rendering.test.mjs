@@ -324,3 +324,19 @@ test('mobile rank effects follow viewport and price even with frozen comparison 
  c.setStations([],null,'B027',{refreshComparison:false});h.flush();
  assert.equal(c._priceRanks.size,0);
 });
+
+test('유종 변경 중 이전 가격을 숨기고 마지막 배치에서만 표시한다',()=>{
+  for (const provider of ['naver','leaflet']){
+    const h=harness(provider),c=h.controller;
+    const rows=Array.from({length:180},(_,i)=>row(i));
+    c.setStations(rows,null,'B027');h.flush();
+    c.setStations(rows,null,'D047');h.step();
+    assert.equal(c.canvas.dataset.fuelPending,'D047');
+    c.setStations(rows,null,'B027');h.step();
+    assert.equal(c.canvas.dataset.fuelPending,'B027');
+    h.flush();
+    assert.equal(c.canvas.dataset.fuelPending,undefined);
+    c.setStations([],null,'D047');h.flush();
+    assert.equal(c.canvas.dataset.fuelPending,undefined);
+  }
+});
