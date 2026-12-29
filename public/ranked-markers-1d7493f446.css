@@ -1,0 +1,35 @@
+/* Keep the SDK anchor, labels and hit area on the stationary parent. */
+[data-hn-rank="1"] { --hn-hop-delay: 0ms; --hn-rank-ink: #ad5700; }
+[data-hn-rank="2"] { --hn-hop-delay: 110ms; }
+[data-hn-rank="3"] { --hn-hop-delay: 220ms; }
+[data-hn-rank="4"] { --hn-hop-delay: 330ms; }
+[data-hn-rank="5"] { --hn-hop-delay: 440ms; }
+
+:is([data-hn-rank="1"],[data-hn-rank="2"],[data-hn-rank="3"],[data-hn-rank="4"],[data-hn-rank="5"]) > :is(.hn-rank-face,.hn-rank-chip) {
+  box-shadow: 0 0 0 2px white, 0 0 0 4px var(--hn-rank-ink,#075d54), 0 6px 12px #1029404d;
+  transform-origin: 50% 100%;
+  animation: hn-rank-hop 1.85s ease-in-out var(--hn-hop-delay) infinite;
+}
+[data-hn-rank] > .hn-rank-chip {
+  position: absolute;
+  top: var(--hn-chip-top,-10px);
+  left: var(--hn-chip-left,-14px);
+  z-index: 3;
+  padding: 3px 5px;
+  width: max-content;
+  border-radius: 12px;
+  background: #ffdc69;
+  color: #332400;
+  font: 800 11px/1.15 system-ui,sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@keyframes hn-rank-hop {
+  0%, 44%, 100% { translate: 0 0; scale: 1; }
+  12% { translate: 0 -9px; scale: 1.04; }
+  23% { translate: 0 0; scale: 1.03 .94; }
+  33% { translate: 0 -4px; scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-hn-rank] > :is(.hn-rank-face,.hn-rank-chip) { animation: none; }
+}

@@ -220,6 +220,8 @@ test('top five current-fuel prices get bouncing clickable rank badges',()=>{
   c.setStations(rows);h.flush();
   for(let rank=1;rank<=5;rank++){
     const content=c._markerState.get('rank'+rank).content;
+    assert.ok(content.includes('data-hn-rank="'+rank+'"'));
+    assert.match(content,/class="hn-rank-face"/);
     const tag=rank===1?'최저':rank+'위';
     assert.match(content,new RegExp('lowest-price-badge rank-'+rank));
     assert.match(content,new RegExp('data-station-id="rank'+rank+'"'));
