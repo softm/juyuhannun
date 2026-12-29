@@ -1,3 +1,5 @@
+// softm/hannun-map-web 0.4.61 @ 545fb80fd24ac54a7698a2135a8e769a04dae7b0 src/marker-picker.mjs
+import {createMarkerPicker} from './marker-picker-d0ece59a72.mjs';
 import { APP_CONFIG } from '../config.js';
 import { escapeHTML, getFuelPrice, freshness, FUEL_TYPES, BRANDS, priceBandsForStations } from './core.js';
 import { markerScale, labelBudget, markerDensityLimit, visibleStations, labelCandidates } from './marker-display.js';
@@ -360,6 +362,15 @@ export class MapController {
     this.notice.setAttribute('role', 'status');
     this.notice.hidden = true;
     this.container.append(this.canvas, this.notice);
+    this._picker = createMarkerPicker(this.canvas, {
+      keyOf: pin => pin.dataset.stationId,
+      choices: id => {
+        const station = this._stations.find(row => String(row.id) === id);
+        if (!station || !this._markers.has(id)) return [];
+        return [{ id, name: station.name, detail: [station.roadAddress || station.address, id].filter(Boolean).join(' · ') }];
+      },
+      select: id => this._openStationMarker(id)
+    });
     this._bindDOM();
   }
 
@@ -411,6 +422,10 @@ export class MapController {
     if (this._markerClickId === id && Date.now() - this._markerClickAt < 300) return;
     this._markerClickAt = Date.now();
     this._markerClickId = id;
+    if (!this._picker?.open(id)) this._openStationMarker(id);
+  }
+
+  _openStationMarker(id) {
     this.setStations(this._stations, id, this._fuel,{refreshComparison:false});
     this.onSelect(id);
   }
@@ -1400,6 +1415,7 @@ export class MapController {
   }
 
   destroy() {
+    this._picker?.close();
     this.stopDriving({ keepMarker: false });
     this._destroyed = true;
     this._geocodeRevision++;
