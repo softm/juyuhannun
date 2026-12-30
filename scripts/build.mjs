@@ -60,3 +60,7 @@ await writeFile(workerPath,worker);
 await writeFile(`${root}dist/.nojekyll`,'');
 console.log(`Built static site in dist/; version ${revision} (publish its contents at the site root).`);
 await buildSeo(root+'dist',JSON.parse(await readFile(root+'dist/data/nationwide/latest.json','utf8')));
+
+// Only the alternate entry loads the pinned entity views.
+import {buildEntityRoute} from './entity/route.mjs'
+await buildEntityRoute(root+'dist','#AA490A')

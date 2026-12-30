@@ -1,0 +1,12 @@
+{
+  "repo": "softm/hannun-map-web",
+  "version": "0.4.67",
+  "commit": "88b9397cce0d980438726dbb5631d24aa1fe8282",
+  "manifestHash": "7fc5554380c96dd762c0e1861e326f487c39ca40a983c1a93b5896cae0174489",
+  "adapter": "e81889f2c6188227e99c323517ca0d667b62c1b9",
+  "outputs": {
+    "entity.mjs": "2cc6ec914ace029b5146b9d70bff4054ae2d6d8e6b5009c393bf180a87f16d3f",
+    "entity.css": "49b567740ffa2470c0c500c761360d7f1c5465a1424297c027a9fb7f9893a1d0",
+    "route.mjs": "5a2887f41b4bb68af3e2245a289ca5a26460edb93e6bc8bc3124cb2d787a9e43"
+  }
+}

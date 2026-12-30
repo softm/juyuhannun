@@ -1,3 +1,8 @@
+// The normal route loads neither the adapter nor its CSS.
+const entityEntry=document.documentElement.dataset.entity;
+const entityUI=entityEntry ? await import(new URL(entityEntry,document.baseURI)) : null;
+const entityProfile=entityUI ? await import('./entity-profile.js') : null;
+let entityView;
 import {attachFilterShell} from './required-filter-0.4.64.js';
 // softm/hannun-map-web @ b426bf4149407e1a20309e4734a1025cb178661b
 import {readSearchArea,writeSearchArea} from './discovery-rail-b426bf4149.mjs';
@@ -544,6 +549,7 @@ function render(){
  const total=state.envelope?.coverage?.totalPriceStations??state.all.length,mapped=collectionStats().mapped,summary=summarizeVisiblePrices(filtered);
  $('coverage-hint').textContent=state.driving.active?`주행방향 우선 · 탐색 ${drivingStation?.name||'주유소 확인 중'} · 파랑=이동동선 · 초록 점선=예측동선`:`최신 비교 ${summary.comparable.toLocaleString('ko-KR')}곳 · 좌표 ${mapped.toLocaleString('ko-KR')}/${total.toLocaleString('ko-KR')}곳 확보`;
  if(!filtered.length)renderEmpty();else{const shown=filtered.slice(0,state.listLimit);$('results').innerHTML=shown.map((s,i)=>card(s,i)+(!state.driving.active&&[5,11,17].includes(i)?`<div class="station-detail-ad" data-list-ad="${[5,11,17].indexOf(i)}" aria-label="광고"></div>`:'')).join('')+(filtered.length>state.listLimit?`<button class="load-more" data-action="load-more">${Math.min(60,filtered.length-state.listLimit)}곳 더 보기 · ${state.listLimit.toLocaleString('ko-KR')}/${filtered.length.toLocaleString('ko-KR')}곳</button>`:'');if(!state.driving.active)mountStationListAds($('results').querySelectorAll('[data-list-ad]'));}
+ if(!state.driving.active)entityView?.render(filtered.slice(0,state.listLimit),$('results').querySelectorAll('.station-card'));
  if(state.mapReady){
   const refreshComparison=!mobileMapView.isMobile()||mobileComparisonRefreshRequested;
   map.setStations(filtered,state.selected,state.fuel,{refreshComparison,priceBands});
@@ -773,6 +779,8 @@ function renderDetail(){
  if(detailTab)content.querySelector('[data-detail-tab="detail"]').click();
  if(focusKey)[...content.querySelectorAll('button,a[href]')].find(el=>key(el)===focusKey)?.focus({preventScroll:true});
  content.scrollTop=previousTop;
+ if(state.view!=='route'&&!state.driving.active)entityView?.show(station);
+ else entityView?.clear();
 }
 async function shareStation(id){const st=state.all.find(s=>s.id===id);if(!st)return;const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('station',id);url.searchParams.set('fuel',state.fuel);if(hasMapCoordinates(st)){url.searchParams.set('slat',String(st.lat));url.searchParams.set('slng',String(st.lng));}openLinkActions(document,{title:`${st.name} | 주유한눈`,url:url.href});}
 async function search(query,target='search-candidates',onPick){const ticket=++state.searchGeneration,box=$(target),text=query.trim();box.setAttribute('role','listbox');if(!box.hasAttribute('aria-label'))box.setAttribute('aria-label','장소 및 주소 검색 결과');if(!text){box.hidden=false;box.innerHTML='<p>장소명, 도로명 또는 지번을 입력해 주세요.</p>';return;}box.hidden=false;box.innerHTML='<p>장소와 주소를 찾고 있습니다…</p>';try{if(!state.mapReady)throw new Error('지도가 준비되면 목적지를 찾을 수 있습니다.');const results=await map.searchLocation(text);if(ticket!==state.searchGeneration)return;if(!results.length){box.innerHTML='<p>검색 결과가 없습니다. 장소명이나 주소를 다시 확인해 주세요.</p>';return;}box.innerHTML='';results.slice(0,6).forEach(item=>{const presentation=addressSearchPresentation(item),secondary=presentation.secondary?(presentation.kind==='장소'?presentation.secondary:`지번 ${presentation.secondary}`):'',b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.setAttribute('aria-selected','false');b.setAttribute('aria-label',[presentation.kind,presentation.primary,secondary].filter(Boolean).join(' · '));b.innerHTML=`<strong><span class="search-address-kind">${esc(presentation.kind)}</span><span>${esc(presentation.primary)}</span></strong>${secondary?`<small>${esc(secondary)}</small>`:''}`;b.addEventListener('click',()=>{box.hidden=true;onPick(item);});box.appendChild(b);});}catch(error){if(ticket===state.searchGeneration&&error?.name!=='AbortError')box.innerHTML=`<p>${esc(error.message||'장소 또는 주소 검색을 이용할 수 없습니다.')}</p>`;}}
@@ -1186,6 +1194,7 @@ favoritesSyncController=setupMyPage({
   ,favoritesSnapshot:()=>favoriteSnapshot
   ,applyFavoritesSnapshot:applyFavoriteSnapshot
 });
+if(entityUI)entityView=entityProfile.connect(entityUI,{$,state,mobileMapView,toggleFavorite,comparedIds,toggleFuelComparison,shareStation});
 const startupDataPromise=loadData();
 mapLoading.stage('map');
 map.init().then(()=>initializeMapViewport(startupDataPromise)).catch(()=>{state.mapFailed=true;mapLoading.error('지도를 불러오지 못했습니다.');setMapNotice('지도를 불러오지 못했습니다. 지도 연결 후 화면 안의 주유소를 확인할 수 있습니다.');render();});
@@ -1225,12 +1234,15 @@ if(sharedMap&&['cards','rows','compact'].includes(params.get('listView'))){
  if(select){select.value=params.get('listView');select.dispatchEvent(new Event('change'))}
 }
 fuelTools.sync(0);
+function toggleFuelComparison(id){
+ if(!comparedIds.delete(id))comparedIds.add(id);
+ fuelTools.sync(comparedIds.size);
+}
 $('results').addEventListener('click',event=>{
  const button=event.target.closest('[data-fuel-compare]');
  if(!button)return;
  event.stopPropagation();
  const id=button.dataset.fuelCompare;
- if(!comparedIds.delete(id))comparedIds.add(id);
+ toggleFuelComparison(id);
  button.setAttribute('aria-pressed',String(comparedIds.has(id)));
- fuelTools.sync(comparedIds.size);
 },true);
