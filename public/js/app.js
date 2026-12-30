@@ -57,7 +57,8 @@ const storedFavorites=readStorage('juyu:favorites:v1',[]);
 let favoriteSnapshot=normalizeFavoriteSnapshot(readStorage('juyu:favorites:v2',null),storedFavorites);
 const storedFuel=readStorage('juyu:fuel:v1','B027');
 const params=new URLSearchParams(location.search);
-const comparedIds=new Set();
+const comparisonStore=entityProfile?.fuelComparisonStore(readStorage,saveStorage);
+const comparedIds=comparisonStore?.ids??new Set();
 const requestedFuel=params.get('fuel')||storedFuel;
 const state={fuel:FUEL_TYPES.some(f=>f.code===requestedFuel)?requestedFuel:'B027',view:'nearby',bounds:null,listLimit:60,center:{...APP_CONFIG.defaultCenter},envelope:null,all:[],visible:[],selected:null,query:'',brand:[],self:false,freshOnly:false,priceLevels:[],sort:'price',routeSort:'recommended',routeResultScope:'recommended',favorites:new Set(favoriteIds(favoriteSnapshot)),generation:0,controller:null,mapReady:false,mapFailed:false,searchGeneration:0,loading:false,driving:{active:false,hud:false,phase:'off',point:null,heading:null,speed:0,accuracy:null,zoomMode:'auto'}};
 saveStorage('juyu:favorites:v2',favoriteSnapshot);
@@ -1225,7 +1226,7 @@ function showFuelComparison(){
   line.textContent=(station?.name||id)+' · '+(price?.price?money(price.price)+'원/L · '+(price.sourceDate||price.priceUpdatedAt||'기준일 미확인'):'가격 정보 없음')+' ';
   const remove=document.createElement('button');
   remove.textContent='빼기';remove.onclick=()=>{
-    comparedIds.delete(id);fuelTools.sync(comparedIds.size);render();
+    comparedIds.delete(id);syncFuelComparison();render();
     if(comparedIds.size)showFuelComparison();else fuelComparison.close();
   };
   line.append(remove);fuelComparison.append(line);
@@ -1240,10 +1241,14 @@ if(sharedMap&&['cards','rows','compact'].includes(params.get('listView'))){
  const select=document.querySelector('.hn-result-tools select');
  if(select){select.value=params.get('listView');select.dispatchEvent(new Event('change'))}
 }
-fuelTools.sync(0);
+fuelTools.sync(comparedIds.size);
+function syncFuelComparison(){
+ comparisonStore?.persist();
+ fuelTools.sync(comparedIds.size);
+}
 function toggleFuelComparison(id){
  if(!comparedIds.delete(id))comparedIds.add(id);
- fuelTools.sync(comparedIds.size);
+ syncFuelComparison();
 }
 $('results').addEventListener('click',event=>{
  const button=event.target.closest('[data-fuel-compare]');

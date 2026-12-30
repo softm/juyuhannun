@@ -1,5 +1,14 @@
 import {FUEL_TYPES,BRANDS,distanceMeters,getFuelPrice,freshness,formatTime,money,stationNavigationURL} from './core.js'
 
+// Only /new/ loads this module. Keep device comparisons out of account favorites.
+const comparisonKey='juyu:new:compared:v1'
+export function fuelComparisonStore(read,save){
+  const saved=read(comparisonKey,[])
+  const valid=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,50}$/.test(id)
+  const ids=new Set(Array.isArray(saved)?saved.filter(valid):[])
+  return {ids,persist:()=>save(comparisonKey,[...ids].filter(valid))}
+}
+
 export function basisDate(p){
   if(!p)return null
   if(['daily_current_file','daily_price_file'].includes(p.priceTimeStatus))
