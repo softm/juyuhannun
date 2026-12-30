@@ -43,10 +43,17 @@ test('mobile location search results stay above filters and view tabs', () => {
   assert.match(css, /max-height:min\(52dvh,420px\);overflow-y:auto;overscroll-behavior:contain/);
 });
 
-test('mobile view tabs stay on top and both entry points use the region-first sheet', () => {
+test('mobile view tabs stay on top and region search is independent of the transactional fuel filter', () => {
   assert.match(html, /id="extra-filters"[\s\S]*id="fuel-province"[\s\S]*id="fuel-district"[\s\S]*id="fuel-filter-query"[\s\S]*id="apply-filter-conditions"/);
   assert.ok(app.includes("$('fuel-filter-query').focus()"));
-  assert.ok(app.includes("$('toggle-filters').click()"));
+  const search=app.slice(app.indexOf("mobileSearchToggle?.addEventListener('click'"),app.indexOf("}).observe($('extra-filters')"));
+  assert.ok(search.includes("$('extra-filters').hidden=false"));
+  assert.ok(!search.includes("$('toggle-filters').click()"));
+  assert.ok(html.includes('<dialog id="fuelDomain"'));
+  assert.ok(app.includes("domainDialog.showModal()"));
+  const apply=app.slice(app.indexOf('draftForm.onsubmit='),app.indexOf('draftForm.onsubmit=')+1300);
+  assert.ok(apply.includes('state.priceLevels=')&&apply.includes('renderFilteredStations()'));
+  assert.doesNotMatch(apply,/state[.](sort|query)\s*=/);
   assert.match(css, /Mobile hierarchy: view switching first/);
   assert.match(css, /nav\.view-tabs\{\s*top:calc\(10px \+ env\(safe-area-inset-top,0px\)\);z-index:187/);
   assert.match(css, /sidebar>\.search-block\{\s*position:fixed!important;top:calc\(66px \+ env\(safe-area-inset-top,0px\)\);z-index:186/);
