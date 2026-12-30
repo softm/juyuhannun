@@ -57,7 +57,8 @@ const storedFavorites=readStorage('juyu:favorites:v1',[]);
 let favoriteSnapshot=normalizeFavoriteSnapshot(readStorage('juyu:favorites:v2',null),storedFavorites);
 const storedFuel=readStorage('juyu:fuel:v1','B027');
 const params=new URLSearchParams(location.search);
-const comparedIds=new Set();
+const comparisonStore=entityProfile?.fuelComparisonStore(readStorage,saveStorage);
+const comparedIds=comparisonStore?.ids??new Set();
 const requestedFuel=params.get('fuel')||storedFuel;
 const state={fuel:FUEL_TYPES.some(f=>f.code===requestedFuel)?requestedFuel:'B027',view:'nearby',bounds:null,listLimit:60,center:{...APP_CONFIG.defaultCenter},envelope:null,all:[],visible:[],selected:null,query:'',brand:[],self:false,freshOnly:false,priceLevels:[],sort:'price',routeSort:'recommended',routeResultScope:'recommended',favorites:new Set(favoriteIds(favoriteSnapshot)),generation:0,controller:null,mapReady:false,mapFailed:false,searchGeneration:0,loading:false,driving:{active:false,hud:false,phase:'off',point:null,heading:null,speed:0,accuracy:null,zoomMode:'auto'}};
 saveStorage('juyu:favorites:v2',favoriteSnapshot);
@@ -511,6 +512,14 @@ function renderRouteView(){
  if(routeMode.state.loading)$('results').innerHTML='<div class="loading-state"><div class="spinner"></div><h3>가는 길의 주유소를 확인하고 있어요</h3><p>기본경로 1회와 우선 후보의 실제 경유 경로를 비교합니다.</p></div>';
  else if(!rows.length){const message=routeMode.state.error?.message||(response?.baseRoute?'조건에 맞는 경로상 주유소가 없습니다. 탐색 조건에서 거리나 우회시간을 넓혀 보세요.':'목적지를 선택한 뒤 경로상 주유소 보기를 눌러 주세요.');$('results').innerHTML=`<div class="empty-state"><div class="empty-icon">${icon('route')}</div><h3>목적지 가는 길의 주유소</h3><p>${esc(message)}</p></div>`;}
  else{const comparable=rows.filter(row=>row.confidence?.eligible),lowest=comparable.length?Math.min(...comparable.map(row=>row.currentPrice.price)):null,verified=comparable.filter(row=>row.detour?.verified&&finite(row.detour.durationSeconds)),fastest=verified.sort((a,b)=>a.detour.durationSeconds-b.detour.durationSeconds||a.currentPrice.price-b.currentPrice.price)[0];$('results').innerHTML=rows.map((row,index)=>routeCard(row,index,{lowest,fastestId:fastest?.id})).join('');}
+ if(entityView){
+   // Carry the actual route engine's rankings into the new cards. A reference
+   // price or an unchecked detour must never win a route recommendation.
+   const cards=$('results').querySelectorAll('.route-station-card');
+   const ranked=rows.map((row,i)=>({...row,routeLowest:!!cards[i]?.querySelector('.route-lowest'),
+     routeFastest:!!cards[i]?.querySelector('.route-fastest')}));
+   entityView.render(ranked,cards);
+ }
  if(state.mapReady&&!routeMode.state.loading){const mapRows=rows.length?rows:routeFallbackMapStations();map.setStations(mapRows,rows.length?state.selected:null,state.fuel,{priceBands:rows.length?priceBands:null});}
  const comparable=rows.filter(row=>row.confidence?.eligible),lowest=comparable.length?Math.min(...comparable.map(row=>row.currentPrice.price)):null;
  $('lowest-price-label').textContent=state.routeResultScope==='recommended'?'추천 최저가':'경로상 최저가';$('lowest-price').textContent=money(lowest);$('summary-area').textContent=state.routeResultScope==='recommended'?`목적지 가는 길 · 추천 ${rows.length.toLocaleString('ko-KR')}곳`:'목적지 가는 길 · 전체 주유소';$('summary-caption').textContent=lowest?`${FUEL_TYPES.find(f=>f.code===state.fuel)?.name||'유종'} · 우회시간 확인 ${Number(response?.checkedCount||0)}곳 · 참고 가격 제외`:'경로에서 확인 가능한 최신 가격이 없습니다';
@@ -549,7 +558,7 @@ function render(){
  const total=state.envelope?.coverage?.totalPriceStations??state.all.length,mapped=collectionStats().mapped,summary=summarizeVisiblePrices(filtered);
  $('coverage-hint').textContent=state.driving.active?`주행방향 우선 · 탐색 ${drivingStation?.name||'주유소 확인 중'} · 파랑=이동동선 · 초록 점선=예측동선`:`최신 비교 ${summary.comparable.toLocaleString('ko-KR')}곳 · 좌표 ${mapped.toLocaleString('ko-KR')}/${total.toLocaleString('ko-KR')}곳 확보`;
  if(!filtered.length)renderEmpty();else{const shown=filtered.slice(0,state.listLimit);$('results').innerHTML=shown.map((s,i)=>card(s,i)+(!state.driving.active&&[5,11,17].includes(i)?`<div class="station-detail-ad" data-list-ad="${[5,11,17].indexOf(i)}" aria-label="광고"></div>`:'')).join('')+(filtered.length>state.listLimit?`<button class="load-more" data-action="load-more">${Math.min(60,filtered.length-state.listLimit)}곳 더 보기 · ${state.listLimit.toLocaleString('ko-KR')}/${filtered.length.toLocaleString('ko-KR')}곳</button>`:'');if(!state.driving.active)mountStationListAds($('results').querySelectorAll('[data-list-ad]'));}
- if(!state.driving.active)entityView?.render(filtered.slice(0,state.listLimit),$('results').querySelectorAll('.station-card'));
+ entityView?.render(filtered.slice(0,state.listLimit),$('results').querySelectorAll('.station-card'));
  if(state.mapReady){
   const refreshComparison=!mobileMapView.isMobile()||mobileComparisonRefreshRequested;
   map.setStations(filtered,state.selected,state.fuel,{refreshComparison,priceBands});
@@ -779,8 +788,7 @@ function renderDetail(){
  if(detailTab)content.querySelector('[data-detail-tab="detail"]').click();
  if(focusKey)[...content.querySelectorAll('button,a[href]')].find(el=>key(el)===focusKey)?.focus({preventScroll:true});
  content.scrollTop=previousTop;
- if(state.view!=='route'&&!state.driving.active)entityView?.show(station);
- else entityView?.clear();
+ entityView?.show(state.visible.find(row=>row.id===station.id)||station);
 }
 async function shareStation(id){const st=state.all.find(s=>s.id===id);if(!st)return;const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('station',id);url.searchParams.set('fuel',state.fuel);if(hasMapCoordinates(st)){url.searchParams.set('slat',String(st.lat));url.searchParams.set('slng',String(st.lng));}openLinkActions(document,{title:`${st.name} | 주유한눈`,url:url.href});}
 async function search(query,target='search-candidates',onPick){const ticket=++state.searchGeneration,box=$(target),text=query.trim();box.setAttribute('role','listbox');if(!box.hasAttribute('aria-label'))box.setAttribute('aria-label','장소 및 주소 검색 결과');if(!text){box.hidden=false;box.innerHTML='<p>장소명, 도로명 또는 지번을 입력해 주세요.</p>';return;}box.hidden=false;box.innerHTML='<p>장소와 주소를 찾고 있습니다…</p>';try{if(!state.mapReady)throw new Error('지도가 준비되면 목적지를 찾을 수 있습니다.');const results=await map.searchLocation(text);if(ticket!==state.searchGeneration)return;if(!results.length){box.innerHTML='<p>검색 결과가 없습니다. 장소명이나 주소를 다시 확인해 주세요.</p>';return;}box.innerHTML='';results.slice(0,6).forEach(item=>{const presentation=addressSearchPresentation(item),secondary=presentation.secondary?(presentation.kind==='장소'?presentation.secondary:`지번 ${presentation.secondary}`):'',b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.setAttribute('aria-selected','false');b.setAttribute('aria-label',[presentation.kind,presentation.primary,secondary].filter(Boolean).join(' · '));b.innerHTML=`<strong><span class="search-address-kind">${esc(presentation.kind)}</span><span>${esc(presentation.primary)}</span></strong>${secondary?`<small>${esc(secondary)}</small>`:''}`;b.addEventListener('click',()=>{box.hidden=true;onPick(item);});box.appendChild(b);});}catch(error){if(ticket===state.searchGeneration&&error?.name!=='AbortError')box.innerHTML=`<p>${esc(error.message||'장소 또는 주소 검색을 이용할 수 없습니다.')}</p>`;}}
@@ -1194,7 +1202,7 @@ favoritesSyncController=setupMyPage({
   ,favoritesSnapshot:()=>favoriteSnapshot
   ,applyFavoritesSnapshot:applyFavoriteSnapshot
 });
-if(entityUI)entityView=entityProfile.connect(entityUI,{$,state,mobileMapView,toggleFavorite,comparedIds,toggleFuelComparison,shareStation});
+if(entityUI)entityView=entityProfile.connect(entityUI,{$,state,mobileMapView,toggleFavorite,comparedIds,toggleFuelComparison,shareStation,stationHours,openRouteNavigation});
 const startupDataPromise=loadData();
 mapLoading.stage('map');
 map.init().then(()=>initializeMapViewport(startupDataPromise)).catch(()=>{state.mapFailed=true;mapLoading.error('지도를 불러오지 못했습니다.');setMapNotice('지도를 불러오지 못했습니다. 지도 연결 후 화면 안의 주유소를 확인할 수 있습니다.');render();});
@@ -1218,7 +1226,7 @@ function showFuelComparison(){
   line.textContent=(station?.name||id)+' · '+(price?.price?money(price.price)+'원/L · '+(price.sourceDate||price.priceUpdatedAt||'기준일 미확인'):'가격 정보 없음')+' ';
   const remove=document.createElement('button');
   remove.textContent='빼기';remove.onclick=()=>{
-    comparedIds.delete(id);fuelTools.sync(comparedIds.size);render();
+    comparedIds.delete(id);syncFuelComparison();render();
     if(comparedIds.size)showFuelComparison();else fuelComparison.close();
   };
   line.append(remove);fuelComparison.append(line);
@@ -1233,10 +1241,14 @@ if(sharedMap&&['cards','rows','compact'].includes(params.get('listView'))){
  const select=document.querySelector('.hn-result-tools select');
  if(select){select.value=params.get('listView');select.dispatchEvent(new Event('change'))}
 }
-fuelTools.sync(0);
+fuelTools.sync(comparedIds.size);
+function syncFuelComparison(){
+ comparisonStore?.persist();
+ fuelTools.sync(comparedIds.size);
+}
 function toggleFuelComparison(id){
  if(!comparedIds.delete(id))comparedIds.add(id);
- fuelTools.sync(comparedIds.size);
+ syncFuelComparison();
 }
 $('results').addEventListener('click',event=>{
  const button=event.target.closest('[data-fuel-compare]');
