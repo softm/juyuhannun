@@ -1,3 +1,4 @@
+import {attachFilterShell} from './required-filter-0.4.64.js';
 // softm/hannun-map-web @ b426bf4149407e1a20309e4734a1025cb178661b
 import {readSearchArea,writeSearchArea} from './discovery-rail-b426bf4149.mjs';
 import {fuelRegion,fuelProvince} from './fuel-region.js';
@@ -121,9 +122,10 @@ function syncFuelConditions(){
  }]);
  if(state.self)items.push(['셀프',()=>{state.self=$('self-only').checked=false}]);
  if(state.freshOnly)items.push(['최신 가격',()=>{state.freshOnly=$('fresh-only').checked=false}]);
- count.hidden=!items.length;count.textContent=items.length||'';
- trigger.classList.toggle('has-price-level-filter',Boolean(items.length));
- trigger.setAttribute('aria-label',items.length?'필터 열기, 적용 조건 '+items.length+'개':'필터 열기');
+ const active=state.brand.length+state.priceLevels.length+Number(state.self)+Number(state.freshOnly);
+ count.hidden=!active;count.textContent=active||'';
+ trigger.classList.toggle('has-price-level-filter',Boolean(active));
+ trigger.setAttribute('aria-label',active?'필터 열기, 적용 조건 '+active+'개':'필터 열기');
  const key=JSON.stringify([state.view,state.driving.active,province,district,state.query,state.brand,state.priceLevels,state.self,state.freshOnly]);
  if(chips.dataset.conditions===key)return;
  chips.dataset.conditions=key;chips.hidden=!items.length;
@@ -344,7 +346,9 @@ for(const target of [viewTabs,$('mobile-fuel-toggle'),$('fuel-tabs'),$('toggle-f
 mobileMapMenuToggle?.addEventListener('click',()=>setMobileMapMenuExpanded(mobileMapMenuToggle.getAttribute('aria-expanded')!=='true'));
 mobileSearchToggle?.addEventListener('click',()=>{
  if(!mobileMapView.isMobile()){setMobileSearchOpen(!mobileSearchOpen());return}
- if($('extra-filters').hidden)$('toggle-filters').click();
+ if(!$('extra-filters').hidden){$('extra-filters').hidden=true;return}
+ $('fuel-filter-query').value=state.query;syncFuelConditions();
+ $('extra-filters').hidden=false;
  $('fuel-filter-query').focus();
 });
 new MutationObserver(()=>{
@@ -917,22 +921,15 @@ $('fuel-filter-query').addEventListener('keydown',e=>{
  }
 });
 $('clear-filter-conditions').addEventListener('click',()=>{
- filterResults.hidden=true;
- ++state.searchGeneration;
- $('search-candidates').hidden=true;
+ filterResults.hidden=true;++state.searchGeneration;$('search-candidates').hidden=true;
  province=district='';syncFuelRegion();
  state.query=$('fuel-filter-query').value=$('query').value='';
- state.sort=$('sort').value='price';
- state.brand=[];state.priceLevels=[];state.listLimit=60;
- state.self=$('self-only').checked=false;
- state.freshOnly=$('fresh-only').checked=false;
- syncBrands();syncPriceLevelButtons();syncMobileSearchIndicator();
- renderFilteredStations();
+ state.listLimit=60;syncMobileSearchIndicator();renderFilteredStations();
 });
 $('apply-filter-conditions').addEventListener('click',()=>{
  $('extra-filters').hidden=true;
  $('toggle-filters').setAttribute('aria-expanded','false');
- $('toggle-filters').focus({preventScroll:true});
+ mobileSearchToggle?.focus({preventScroll:true});
 });
 const pricePanel=$('quick-price-options');
 let priceAnchor=null;
@@ -949,7 +946,49 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&priceAnchor){const 
 window.addEventListener('resize',closePricePicker);
 $('fresh-only').addEventListener('change',()=>{state.freshOnly=$('fresh-only').checked;renderFilteredStations();});
 $('sort').addEventListener('change',()=>{state.sort=$('sort').value;render();});
-$('toggle-filters').addEventListener('click',()=>{const open=$('extra-filters').hidden;if(open){$('fuel-filter-query').value=state.query;syncFuelConditions();}$('extra-filters').hidden=!open;$('toggle-filters').setAttribute('aria-expanded',String(open));if(open){setMobileSearchOpen(false,{focus:false});$('fuel-tabs').classList.remove('mobile-open');$('mobile-fuel-toggle').setAttribute('aria-expanded','false');}});
+const domainDialog=$('fuelDomain'), draftForm=$('fuelDraft');
+attachFilterShell({panel:domainDialog,triggers:[$('toggle-filters')],
+ header:domainDialog.querySelector('.fuel-domain-head'),footer:domainDialog.querySelector('.fuel-domain-foot'),
+ submit:draftForm.querySelector('[type=submit]')});
+for(const [name,target,values] of [
+ ['price','draft-levels',{low:'저렴',mid:'보통',high:'비쌈'}],['brand','draft-brands',BRANDS]
+]){
+ for(const [code,title] of Object.entries(values)){
+  const label=document.createElement('label'),box=document.createElement('input');
+  box.type='checkbox';box.name=name;box.value=code;
+  label.append(box,document.createTextNode(title));$(target).append(label);
+ }
+}
+$('toggle-filters').addEventListener('click',()=>{
+ $('extra-filters').hidden=true;setMobileSearchOpen(false,{focus:false});
+ closeBrandPicker();closePricePicker();
+ for(const box of draftForm.querySelectorAll('input')){
+  box.checked=box.name==='price'?state.priceLevels.includes(box.value):
+   box.name==='brand'?state.brand.includes(box.value):box.name==='self'?state.self:state.freshOnly;
+ }
+ domainDialog.showModal();domainDialog.scrollTop=0;
+});
+$('fuel-dismiss').onclick=()=>domainDialog.close();
+domainDialog.addEventListener('click',e=>{
+ if(e.target!==domainDialog)return;
+ const r=domainDialog.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)domainDialog.close();
+});
+draftForm.onsubmit=e=>{
+ e.preventDefault();
+ const form=new FormData(draftForm),brand=form.getAll('brand');
+ const next=brand.length===Object.keys(BRANDS).length?[]:brand;
+ const routeChanged=state.self!==form.has('self')||[...state.brand].sort().join()!==[...next].sort().join();
+ state.brand=next;state.priceLevels=form.getAll('price');
+ state.self=$('self-only').checked=form.has('self');
+ state.freshOnly=$('fresh-only').checked=form.has('fresh');
+ if(routeChanged&&state.view==='route'&&routeMode.state.response){
+  routeMode.invalidate();routeSimulation.set(null);if(state.mapReady)map.clearRoute();
+  toast('주유 조건이 바뀌었습니다. 다시 탐색해 주세요.');
+ }
+ mobileComparisonRefreshRequested=true;state.listLimit=60;
+ syncBrands();syncPriceLevelButtons();syncFuelConditions();renderFilteredStations();domainDialog.close();
+};
 $('route-origin-form').addEventListener('submit',event=>{event.preventDefault();searchRoutePoint('origin');});
 $('route-destination-form').addEventListener('submit',event=>{event.preventDefault();searchRoutePoint('destination');});
 $('route-origin-current').addEventListener('click',()=>useCurrentLocationForRoute({fresh:true}));
