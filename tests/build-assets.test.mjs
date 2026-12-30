@@ -4,12 +4,18 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {readFile,stat} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
+import {gunzipSync} from 'node:zlib';
 
 const execFileAsync=promisify(execFile);
 const root=fileURLToPath(new URL('../',import.meta.url));
 
 test('built HTML references only assets included in the immutable app directory',async()=>{
  await execFileAsync(process.execPath,['scripts/build.mjs'],{cwd:root});
+ // loadStaticJSON prefers .json.gz. Every first-choice URL must be present.
+ const highway=await readFile(new URL('../public/data/highway.json',import.meta.url));
+ const packed=await readFile(new URL('../dist/data/highway.json.gz',import.meta.url));
+ assert.deepEqual(JSON.parse(gunzipSync(packed)),JSON.parse(highway));
+ assert.deepEqual(await readFile(new URL('../dist/data/highway.json',import.meta.url)),highway);
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const revision=html.match(/<html lang="ko" data-build="([a-f0-9]{12})">/)?.[1];
  assert.ok(revision,'the build revision must be written to HTML');
