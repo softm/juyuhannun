@@ -15,6 +15,8 @@ self.addEventListener('fetch',event=>{
  if(request.method!=='GET')return;
  const url=new URL(request.url);
  if(url.origin!==self.location.origin||url.pathname.includes('/data/')||url.pathname.includes('/api/'))return;
+ // The alternate shell must never be written into the offline home entry.
+ if(request.mode==='navigate'&&url.pathname.startsWith(new URL('./new/',self.registration.scope).pathname))return;
  if(request.mode==='navigate'){
   event.respondWith(fetch(request,{cache:'no-cache'}).then(response=>{
    if(response.ok)caches.open(CACHE_NAME).then(cache=>cache.put('./',response.clone()));
