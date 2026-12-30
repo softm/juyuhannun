@@ -1142,7 +1142,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){showMobileMapMenu();render();if(Date.now()-lastDataCheckAt>=DATA_REFRESH_MS)loadData();}});
 window.addEventListener('online',loadData);
 window.addEventListener('beforeunload',()=>{if(map.isDriving())map.stopDriving({keepMarker:false});});
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));
+if('serviceWorker' in navigator){
+ const registerShell=()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
+ // /new/ waits for dynamic imports and may resume after the window load event.
+ if(entityEntry&&document.readyState==='complete')registerShell();
+ else window.addEventListener('load',registerShell,{once:true});
+}
 setInterval(()=>{if(!document.hidden){render();if($('detail-dialog').open)renderDetail();}},60000);
 setInterval(()=>{if(!document.hidden)loadData();},DATA_REFRESH_MS);
 
