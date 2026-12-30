@@ -63,4 +63,4 @@ await buildSeo(root+'dist',JSON.parse(await readFile(root+'dist/data/nationwide/
 
 // Only the alternate entry loads the pinned entity views.
 import {buildEntityRoute} from './entity/route.mjs'
-await buildEntityRoute(root+'dist','#AA490A')
+await buildEntityRoute(root+'dist','#AA490A','https://juyuhannun.softm.net/')
