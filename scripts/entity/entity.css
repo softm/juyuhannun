@@ -147,6 +147,16 @@
  .he-actions{padding-block:4px calc(4px + env(safe-area-inset-bottom,0px))}
  .he-small.he-detail{height:100%;margin-top:0}
 }
+
+.he-title[data-rank]::before{content:attr(data-rank);display:inline-block;margin-inline-end:6px;color:var(--he-accent);font-size:13px;font-variant-numeric:tabular-nums;letter-spacing:0}
+.he-identity .he-title{-webkit-line-clamp:unset;overflow-wrap:anywhere}
+.he-badge{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.he-card .he-facts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:3px 12px;min-width:0;margin-top:7px;color:#475970;font-size:13px;line-height:1.42;text-align:left;letter-spacing:-.02em}
+.he-card .he-fact{max-width:100%;overflow-wrap:anywhere;word-break:keep-all}
+.he-card .he-fact::before{content:'';display:inline-block;width:3px;height:3px;border-radius:50%;background:#8496ae;vertical-align:middle;margin:0 5px 2px 0}
+.he-card:has(.he-facts) .he-tools{position:relative;inset:auto}
+.he-card:has(.he-facts) .he-metrics{margin-right:0}
+.he-card .he-open:focus-visible{outline:2px solid var(--he-accent);outline-offset:-3px}
 /* Only mounted on the alternate route. Preserve the actual native scroll port. */
 html[data-entity] [data-entity-row] {
   position:relative!important;display:block!important;padding:0!important;margin:0!important;
@@ -256,9 +266,9 @@ html[data-entity] .he-card .he-row-actions button{
   width:auto!important;min-width:44px;min-height:44px;padding:0 12px;font-weight:650;
   font-size:13px;border:1px solid var(--he-rule);border-radius:12px;color:var(--he-accent)
 }
-html[data-entity] [data-hannun-map][data-mode=list][data-view=rows] .he-card .he-badges{display:none}
-html[data-entity] [data-hannun-map][data-mode=list][data-view=compact] .he-card :is(.he-badges,.he-thumb,.he-sub),
-html[data-entity] [data-density=simple] .he-card :is(.he-badges,.he-thumb,.he-sub){display:none}
+html[data-entity] [data-hannun-map][data-mode=list][data-view=rows] .he-card .he-badges:not(:has([data-kind=warning])){display:none}
+html[data-entity] [data-hannun-map][data-mode=list][data-view=compact] .he-card :is(.he-badges:not(:has([data-kind=warning])),.he-thumb,.he-sub,.he-facts),
+html[data-entity] [data-density=simple] .he-card :is(.he-badges:not(:has([data-kind=warning])),.he-thumb,.he-sub,.he-facts){display:none}
 html[data-entity] [data-hannun-map][data-mode=list][data-view=compact] .he-card .he-metrics,
 html[data-entity] [data-density=simple] .he-card .he-metrics{margin:0;padding:4px 0}
 html[data-entity] dialog.hn-detail.hn-full[data-entity-view=summary][open]{
@@ -280,3 +290,6 @@ html[data-entity] .he-detail .he-integrated .hn-detail-tool-bar{flex-wrap:wrap}
 html[data-entity] body:has(dialog[data-entity-view=summary][open]) :is(.toast,.hn-toast,#toast){
   bottom:calc(88px + env(safe-area-inset-bottom,0px))!important;pointer-events:none
 }
+
+html[data-entity] [data-fuel-view=compact] .he-card :is(.he-badges:not(:has([data-kind=warning])),.he-thumb,.he-sub,.he-facts){display:none}
+html[data-entity] .he-card .he-main,html[data-entity] .he-card .he-title{min-width:0;overflow-wrap:anywhere}
