@@ -11,6 +11,10 @@ export async function buildEntityRoute(directory,color,site='https://preview.inv
   const target=resolve(root,'new')
   const read=name=>readFile(new URL(name,import.meta.url))
   const lock=JSON.parse(await read('map.lock.json'))
+  if(lock.cardFactsHash){
+    const profile=createHash('sha256').update(await read('card-facts.mjs')).digest('hex')
+    assert.equal(profile,lock.cardFactsHash,'Rebuild the service card facts bundle')
+  }
   const assets={}
   await mkdir(target,{recursive:true})
   for(const ext of ['css','mjs']){

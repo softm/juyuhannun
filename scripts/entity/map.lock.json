@@ -1,12 +1,13 @@
 {
   "repo": "softm/hannun-map-web",
-  "version": "0.4.68",
-  "commit": "83d1e51bf400ca2eddca34f6bcfb98821323e847",
-  "manifestHash": "f5d26fcce1cc421a6963d3383ce48eb3751a5fdba8697daaf9aa6586eb3f3249",
-  "adapter": "ab2cc29aac87d5828aa7a5b4d56ab96766930856",
+  "version": "0.4.70",
+  "commit": "a0722e682567f038a6ec37ad2e6da9a03771bdae",
+  "manifestHash": "6466e2ebd8fb813e04a6950353b92cdee5968b0f986118ec82be78b8a80a0d58",
+  "adapter": "983d590ddbb37344938b6e019ab6a7b88a41051e",
+  "cardFactsHash": "e37b7c7198577db2f17bf5018f2c1d174557fbefcee7e9af9cbc28f1df8337c5",
   "outputs": {
-    "entity.mjs": "32afd8a8c2f2c5dae24a3fa21463c936cabadaae07bbb5791f1fe3831856d4d7",
-    "entity.css": "46e0782437006ebdffc3343b4ad5a4a2c16613056b8b03d88423eb8f0ebc089d",
-    "route.mjs": "3056683c7bb4c536873f117ce5b93526b931aaf9bf8da50047d3e710135a1f45"
+    "entity.mjs": "5a572d654d9ab01f33e68da848bdd03024404d943be7c778ff5c1d0bd1ec831e",
+    "entity.css": "9df52986bdc17f0677320afdb977285a4b7c7c99567fd7f7108f19fec7073397",
+    "route.mjs": "ccdf89fa738dffee204f160df3a0f036a1c4dffc221d489171d5658f551893e9"
   }
 }
